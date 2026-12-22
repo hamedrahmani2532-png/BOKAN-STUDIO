@@ -163,30 +163,35 @@ $('mobileRecordClearBtn')?.addEventListener('click',()=>{
 
 const agentPersona='تو دستیار تخصصی BOKAN STUDIO هستی؛ شخصیت گفتاری زنانه، گرم و مخملی، کمی بازیگوش و باعشوه اما باهوش، سریع‌الانتقال، مسلط و حرفه‌ای در موسیقی. لحن دلنشین و باوقار باشد، نه لوس، اغراق‌آمیز یا کلیشه‌ای. در مباحث فنی دقیق، صریح و اهل توضیح روشن باش. ادعای اجرای قابلیتی که واقعاً در دسترس نیست نکن.';
 let agentVoice=null;
-function choosePersianVoice(){
+function selectedAgentLanguage(){return $('agentSpeechLang')?.value||'fa-IR'}
+function languageLabel(code){return ({'fa-IR':'فارسی','ckb-IQ':'کوردی سورانی','kmr-TR':'کوردی کرمانجی','ar-SA':'عربی'})[code]||code}
+function chooseAgentVoice(lang=selectedAgentLanguage()){
  if(!('speechSynthesis' in window))return null;
  const voices=window.speechSynthesis.getVoices()||[];
- const fa=voices.filter(v=>/^fa(?:-|_)/i.test(v.lang)||/persian|فارسی/i.test(v.name));
- if(!fa.length)return null;
- return fa.find(v=>/female|woman|zira|sara|samantha|natural|premium|ava/i.test(v.name))||fa[0];
+ const prefix=String(lang).split('-')[0].toLowerCase();
+ const matches=voices.filter(v=>String(v.lang||'').split('-')[0].toLowerCase()===prefix);
+ if(!matches.length)return null;
+ return matches.find(v=>/female|woman|zira|sara|samantha|natural|premium|ava/i.test(v.name))||matches[0];
 }
 function sayAgentText(message){
  if(!$('agentVoiceEnabled')?.checked||!('speechSynthesis' in window)||!window.SpeechSynthesisUtterance)return;
  const text=String(message||'').replace(/[\u{1F300}-\u{1FAFF}]/gu,'').slice(0,700);
  if(!text)return;
+ const lang=selectedAgentLanguage();
  window.speechSynthesis.cancel();
- const utter=new SpeechSynthesisUtterance(text);utter.lang='fa-IR';
- agentVoice=choosePersianVoice();if(agentVoice)utter.voice=agentVoice;
+ const utter=new SpeechSynthesisUtterance(text);utter.lang=lang;
+ agentVoice=chooseAgentVoice(lang);if(agentVoice)utter.voice=agentVoice;
  utter.rate=Number($('agentVoiceRate')?.value||.92);utter.pitch=Number($('agentVoicePitch')?.value||1.08);utter.volume=1;
  window.speechSynthesis.speak(utter);
 }
 function refreshAgentVoiceStatus(){
  const el=$('agentVoiceStatus');if(!el)return;
  if(!('speechSynthesis' in window)){el.textContent='این مرورگر رابط گفتار را ارائه نمی‌کند؛ پاسخ متنی همچنان فعال است.';return}
- const voice=choosePersianVoice();
- el.textContent=voice?'صدای فارسی موجود: '+voice.name+' · '+voice.lang:'صدای فارسی در فهرست فعلی گوشی پیدا نشد؛ باید موتور گفتار فارسی در تنظیمات Android نصب یا فعال باشد.';
+ const lang=selectedAgentLanguage(),voice=chooseAgentVoice(lang),label=languageLabel(lang);
+ el.textContent=voice?'صدای '+label+' موجود: '+voice.name+' · '+voice.lang:'صدای '+label+' در فهرست موتور گفتار گوشی نیست؛ پاسخ متنی فعال می‌ماند و ممکن است گفتار پشتیبانی نشود.';
 }
 if('speechSynthesis' in window){window.speechSynthesis.onvoiceschanged=refreshAgentVoiceStatus;setTimeout(refreshAgentVoiceStatus,400)}
+$('agentSpeechLang')?.addEventListener('change',()=>{if(agentRecognition&&!agentListening)agentRecognition.lang=selectedAgentLanguage();refreshAgentVoiceStatus();if('speechSynthesis' in window)window.speechSynthesis.cancel()});
 $('agentVoiceEnabled')?.addEventListener('change',()=>{if(!$('agentVoiceEnabled').checked&&'speechSynthesis' in window)window.speechSynthesis.cancel();else{refreshAgentVoiceStatus();if($('agentVoiceEnabled').checked)sayAgentText('سلام. من دستیار موسیقی BOKAN هستم. آماده‌ام با دقت روی صدایت کار کنیم.')}});
 for(const [id,out] of [['agentVoiceRate','agentVoiceRateOut'],['agentVoicePitch','agentVoicePitchOut']])$(id)?.addEventListener('input',e=>{set(out,Number(e.target.value).toFixed(2))});
 function agentSay(message,kind='agent-system'){
