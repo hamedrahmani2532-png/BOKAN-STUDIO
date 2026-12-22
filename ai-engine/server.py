@@ -15,10 +15,8 @@ OLLAMA_MODEL = os.getenv("BOKAN_OLLAMA_MODEL", "qwen2.5:7b-instruct")
 MAX_UPLOAD_MB = int(os.getenv("BOKAN_MAX_UPLOAD_MB", "150"))
 MAX_UPLOAD_BYTES = MAX_UPLOAD_MB * 1024 * 1024
 ALLOWED_ORIGINS = [x.strip() for x in os.getenv("BOKAN_CORS_ORIGINS", "https://hamedrahmani2532-png.github.io,http://localhost:8000,http://127.0.0.1:8000").split(",") if x.strip()]
-# Permit only private IPv4 LAN hosts for phone-to-PC access over the same trusted Wi-Fi.
-LAN_ORIGIN_REGEX = r"^http://(10\\.\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}|192\\.168\\.\\d{1,3}\\.\\d{1,3}|172\\.(1[6-9]|2\\d|3[01])\\.\\d{1,3}\\.\\d{1,3})(:\\d+)?$"
 app = FastAPI(title=APP_NAME, version="0.1.0", description="Optional, locally hosted engines for BOKAN STUDIO.")
-app.add_middleware(CORSMiddleware, allow_origins=ALLOWED_ORIGINS, allow_origin_regex=LAN_ORIGIN_REGEX, allow_credentials=False, allow_methods=["GET", "POST"], allow_headers=["*"])
+app.add_middleware(CORSMiddleware, allow_origins=ALLOWED_ORIGINS, allow_credentials=False, allow_methods=["GET", "POST"], allow_headers=["*"])
 
 class AssistantRequest(BaseModel):
     message: str = Field(min_length=1, max_length=12000)
