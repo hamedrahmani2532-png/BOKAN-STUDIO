@@ -76,10 +76,10 @@ function parseReply(raw){
 const HISTORY_KEY='bokan.assistant.conversation.v2';
 const MAX_HISTORY_MESSAGES=16;
 function readHistory(){
- try{const value=JSON.parse(sessionStorage.getItem(HISTORY_KEY)||'[]');return Array.isArray(value)?value.filter(x=>x&&['user','assistant'].includes(x.role)&&typeof x.content==='string').slice(-MAX_HISTORY_MESSAGES):[]}catch{return []}
+ try{const value=JSON.parse(localStorage.getItem(HISTORY_KEY)||'[]');return Array.isArray(value)?value.filter(x=>x&&['user','assistant'].includes(x.role)&&typeof x.content==='string').slice(-MAX_HISTORY_MESSAGES):[]}catch{return []}
 }
-function writeHistory(history){try{sessionStorage.setItem(HISTORY_KEY,JSON.stringify(history.slice(-MAX_HISTORY_MESSAGES)))}catch{}}
-function clearHistory(){try{sessionStorage.removeItem(HISTORY_KEY)}catch{}}
+function writeHistory(history){try{localStorage.setItem(HISTORY_KEY,JSON.stringify(history.slice(-MAX_HISTORY_MESSAGES)))}catch{}}
+function clearHistory(){try{localStorage.removeItem(HISTORY_KEY)}catch{}}
 async function interpret(message,context={}){
  if(!ready||!engine)throw Error('مغز هوشمند هنوز بارگیری نشده است؛ برای جلوگیری از پاسخ ساختگی، مکالمه اجرا نشد.');
  const text=String(message??'').trim().slice(0,1800);
