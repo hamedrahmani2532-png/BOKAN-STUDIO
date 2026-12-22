@@ -1,0 +1,102 @@
+(()=>{'use strict';
+const $=id=>document.getElementById(id);
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+const noteName=midi=>{const names=['دو','دو دیز','ر','ر دیز','می','فا','فا دیز','سل','سل دیز','لا','لا دیز','سی'];return names[((midi%12)+12)%12]+' '+(Math.floor(midi/12)-1)};
+const median=a=>{if(!a.length)return 0;const b=[...a].sort((x,y)=>x-y);return b[Math.floor(b.length/2)]};
+function estimatePitch(frame,sr,minHz=65,maxHz=1000){
+ let mean=0;for(let i=0;i<frame.length;i++)mean+=frame[i];mean/=frame.length;
+ const x=new Float32Array(frame.length);let energy=0;
+ for(let i=0;i<frame.length;i++){x[i]=frame[i]-mean;energy+=x[i]*x[i]}
+ const rms=Math.sqrt(energy/frame.length);if(rms<0.008)return {hz:0,confidence:0,rms};
+ const minLag=Math.max(2,Math.floor(sr/maxHz)),maxLag=Math.min(frame.length-3,Math.ceil(sr/minHz));
+ let bestLag=0,best=-1;
+ for(let lag=minLag;lag<=maxLag;lag++){
+  let cross=0,a=0,b=0;
+  for(let i=0;i<frame.length-lag;i++){const u=x[i],v=x[i+lag];cross+=u*v;a+=u*u;b+=v*v}
+  const score=cross/Math.sqrt(Math.max(1e-12,a*b));
+  if(score>best){best=score;bestLag=lag}
+ }
+ if(!bestLag||best<0.58)return {hz:0,confidence:Math.max(0,best),rms};
+ let shift=0;
+ if(bestLag>minLag&&bestLag<maxLag){
+  const corr=lag=>{let c=0,a=0,b=0;for(let i=0;i<frame.length-lag;i++){const u=x[i],v=x[i+lag];c+=u*v;a+=u*u;b+=v*v}return c/Math.sqrt(Math.max(1e-12,a*b))};
+  const l=corr(bestLag-1),c=corr(bestLag),r=corr(bestLag+1),den=l-2*c+r;
+  if(Math.abs(den)>1e-9)shift=clamp(.5*(l-r)/den,-.5,.5);
+ }
+ return {hz:sr/(bestLag+shift),confidence:best,rms};
+}
+function analyze(buffer){
+ const sr=buffer.sampleRate,n=buffer.length,channels=buffer.numberOfChannels;
+ const mono=new Float32Array(n);
+ for(let c=0;c<channels;c++){const d=buffer.getChannelData(c);for(let i=0;i<n;i++)mono[i]+=d[i]/channels}
+ const frameSize=Math.max(1024,Math.round(sr*.046)),hop=Math.max(256,Math.round(sr*.012));
+ const frames=[];
+ for(let start=0;start+frameSize<=n;start+=hop){
+  const f=estimatePitch(mono.subarray(start,start+frameSize),sr);
+  const hz=f.confidence>=.58?f.hz:0;
+  const midi=hz?69+12*Math.log2(hz/440):null;
+  frames.push({time:(start+frameSize/2)/sr,hz,midi,confidence:f.confidence,rms:f.rms});
+ }
+ const voiced=frames.filter(f=>f.hz>0);
+ const segments=[];let current=null;
+ for(const f of frames){
+  if(!f.hz){if(current){segments.push(current);current=null}continue}
+  const rounded=Math.round(f.midi);
+  if(!current||Math.abs(rounded-current.midi)>0||f.time-current.end>.04){
+   if(current)segments.push(current);
+   current={midi:rounded,note:noteName(rounded),start:f.time,end:f.time,values:[f.midi],confidence:[f.confidence]};
+  }else{current.end=f.time;current.values.push(f.midi);current.confidence.push(f.confidence)}
+ }
+ if(current)segments.push(current);
+ const notes=segments.map(s=>({midi:s.midi,note:s.note,start:s.start,end:s.end,duration:Math.max(0,s.end-s.start),cents:Math.round((median(s.values)-s.midi)*100),confidence:median(s.confidence)})).filter(s=>s.duration>=.045);
+ const hzValues=voiced.map(f=>f.hz),midiValues=voiced.map(f=>f.midi);
+ const vibrato=[];
+ for(let i=0;i+24<frames.length;i+=8){
+  const w=frames.slice(i,i+25).filter(f=>f.midi!==null);
+  if(w.length<19)continue;
+  const center=median(w.map(f=>f.midi)),deviation=w.map(f=>f.midi-center);
+  let crossings=0;for(let j=1;j<deviation.length;j++)if(deviation[j-1]<=0&&deviation[j]>0)crossings++;
+  const span=w[w.length-1].time-w[0].time;
+  const rate=span>0?crossings/span:0;
+  const depth=(Math.max(...deviation)-Math.min(...deviation))*50;
+  if(rate>=3&&rate<=9&&depth>=8&&depth<=150)vibrato.push({rate,depth});
+ }
+ const vibRate=median(vibrato.map(v=>v.rate)),vibDepth=median(vibrato.map(v=>v.depth));
+ const confidence=median(voiced.map(f=>f.confidence));
+ const voicedPct=frames.length?100*voiced.length/frames.length:0;
+ return {duration:buffer.duration,sampleRate:sr,frameCount:frames.length,voicedPct,confidence,medianHz:median(hzValues),minHz:hzValues.length?Math.min(...hzValues):0,maxHz:hzValues.length?Math.max(...hzValues):0,medianMidi:median(midiValues),notes,vibratoWindows:vibrato.length,vibratoRate:vibRate||0,vibratoDepth:vibDepth||0,frames};
+}
+function fmt(t){return String(Math.floor(t/60)).padStart(2,'0')+':'+(t%60).toFixed(2).padStart(5,'0')}
+function run(){
+ const result=$('vocalAnalysisResult'),btn=$('vocalAnalyzeBtn');
+ const buffer=window.BokanAudioState?.getBuffer?.();
+ if(!buffer){result.textContent='ابتدا یک فایل صوتی انتخاب کن.';return}
+ btn.disabled=true;result.textContent='در حال تحلیل مسیر زیر‌وبمی و قطعه‌بندی نت‌ها...';
+ setTimeout(()=>{
+  try{
+   const a=analyze(buffer),lines=[
+    'گزارش تحلیل وکال خام — BOKAN Vocal Lab 01',
+    'مدت فایل: '+fmt(a.duration)+' | نرخ نمونه: '+a.sampleRate+' Hz',
+    'فریم‌های تحلیل: '+a.frameCount+' | فریم‌های صدادار: '+a.voicedPct.toFixed(1)+'%',
+    'اطمینان میانه تشخیص تناوب: '+(a.confidence*100).toFixed(1)+'%',
+    'فرکانس پایه میانه: '+(a.medianHz?a.medianHz.toFixed(1)+' Hz':'قابل تشخیص نیست'),
+    'بازه فرکانس مشاهده‌شده: '+(a.minHz?a.minHz.toFixed(1)+' تا '+a.maxHz.toFixed(1)+' Hz':'نامشخص'),
+    'بازه تقریبی نت: '+(a.notes.length?noteName(Math.min(...a.notes.map(x=>x.midi)))+' تا '+noteName(Math.max(...a.notes.map(x=>x.midi))):'نت پایدار تشخیص داده نشد'),
+    'پنجره‌های مشکوک به ویبره: '+a.vibratoWindows+(a.vibratoWindows?' | نرخ تقریبی '+a.vibratoRate.toFixed(1)+' Hz | عمق تقریبی '+a.vibratoDepth.toFixed(0)+' سنت':''),
+    '',
+    'قطعه‌بندی نت‌ها (حداکثر ۴۰ مورد):'
+   ];
+   a.notes.slice(0,40).forEach((x,i)=>lines.push((i+1)+'. '+x.note+' | '+fmt(x.start)+' تا '+fmt(x.end)+' | '+x.duration.toFixed(2)+' ثانیه | اختلاف کوک '+x.cents+' سنت | اطمینان '+(x.confidence*100).toFixed(0)+'%'));
+   if(!a.notes.length)lines.push('نت قابل اتکایی استخراج نشد؛ نمونه واضح‌تر یا صدای تک‌وکال انتخاب کن.');
+   lines.push('','محدودیت: این تحلیل‌گر از خود فایل میکس‌شده F0 را تخمین می‌زند؛ جداسازی منبع ندارد. سازهای ملودیک، هارمونی و نویز می‌توانند نتیجه را منحرف کنند. ویبره فقط تخمین اولیه است، نه تشخیص قطعی تکنیک خواننده.');
+   result.textContent=lines.join('\n');
+   result.dataset.frames=JSON.stringify(a.frames.map(f=>({t:+f.time.toFixed(3),m:f.midi===null?null:+f.midi.toFixed(2),c:+f.confidence.toFixed(2)})));
+  }catch(e){result.textContent='خطا در تحلیل: '+e.message}
+  finally{btn.disabled=false}
+ },30);
+}
+$('vocalAnalyzeBtn')?.addEventListener('click',run);
+$('vocalClearBtn')?.addEventListener('click',()=>{$('vocalAnalysisResult').textContent='نتیجه تحلیل پاک شد.';delete $('vocalAnalysisResult').dataset.frames});
+document.addEventListener('change',e=>{if(e.target?.id==='mobileAudioFile')$('vocalAnalyzeBtn').disabled=!e.target.files?.length});
+window.BokanVocalAnalysis={analyze};
+})();
