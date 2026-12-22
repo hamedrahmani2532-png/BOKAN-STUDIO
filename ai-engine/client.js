@@ -80,6 +80,38 @@ $('mobilePlayBtn')?.addEventListener('click',async()=>{try{await audioContext().
 $('mobileExportBtn')?.addEventListener('click',async()=>{try{const b=state.processed||await render();download(wavBlob(b),'bokan-mobile-master.wav');set('mobileStatus','خروجی WAV آماده شد')}catch(e){set('mobileStatus',e.message)}});
 $('mobileResetFx')?.addEventListener('click',()=>{for(const [id,val] of Object.entries({fxHighpass:35,fxLowpass:18000,fxEqFreq:2500,fxEqGain:0,fxThreshold:-18,fxRatio:3,fxReverb:0})){const el=$(id);if(el){el.value=val;const out=$(id+'Out');if(out)out.textContent=val+(id==='fxReverb'?'%':id==='fxEqGain'||id==='fxThreshold'?' dB':'' )}}set('mobileStatus','تنظیمات افکت بازنشانی شد')});
 for(const id of ['fxHighpass','fxLowpass','fxEqFreq','fxEqGain','fxThreshold','fxRatio','fxReverb'])$(id)?.addEventListener('input',e=>{const out=$(id+'Out');if(out)out.textContent=e.target.value+(id==='fxReverb'?'%':id==='fxEqGain'||id==='fxThreshold'?' dB':'');state.processed=null});
+
+function agentSay(message,kind='agent-system'){
+ const log=$('mobileAgentLog');if(!log)return;
+ const item=document.createElement('div');item.className='agent-message '+kind;item.textContent=message;log.appendChild(item);log.scrollTop=log.scrollHeight;
+}
+function persianNumber(text){const map={'۰':'0','۱':'1','۲':'2','۳':'3','۴':'4','۵':'5','۶':'6','۷':'7','۸':'8','۹':'9','٫':'.','،':'.'};return Number(String(text).replace(/[۰-۹٫،]/g,c=>map[c]||c))}
+async function agentRun(raw){
+ const q=String(raw||'').trim().toLowerCase();if(!q)return;
+ agentSay(q,'agent-user');
+ const hasFile=!!state.buffer;
+ const pct=q.match(/(?:ریورب|ریبرب|اکو|افکت)[^۰-۹0-9]{0,20}([۰-۹0-9]{1,2})\s*(?:درصد|٪|%)/);
+ if(/راهنما|چه کار|چه قابلیت|امکانات|کمک/.test(q)){agentSay('می‌توانم فایل انتخاب‌شده را تحلیل کنم، افکت‌های موجود را طبق فرمان تنظیم و رندر کنم، صدا را پخش کنم، خروجی WAV بسازم و بین بخش‌های استودیو جابه‌جا شوم. تحلیل BPM و نت‌ها تخمینی است.');return}
+ if(/برو|باز کن|بخش/.test(q)&&/آهنگ.?ساز|ملودی|کمپوزر/.test(q)){document.querySelector('[data-page="composer"]')?.click();agentSay('بخش آهنگ‌ساز باز شد.');return}
+ if(/برو|باز کن|بخش/.test(q)&&/پروژه/.test(q)){document.querySelector('[data-page="projects"]')?.click();agentSay('بخش پروژه‌ها باز شد.');return}
+ if(/برو|باز کن|بخش/.test(q)&&/دانشنامه|کتابخانه/.test(q)){document.querySelector('[data-page="library"]')?.click();agentSay('کتابخانه باز شد.');return}
+ if(/(?:انتخاب|بارگذار).*(?:فایل)|فایل.*(?:انتخاب|بارگذار)/.test(q)){ $('mobileAudioFile')?.click();agentSay('پنجره انتخاب فایل باز شد. فایل صوتی را از گوشی انتخاب کن.');return}
+ if(/تحلیل|آنالیز/.test(q)){if(!hasFile){agentSay('هنوز فایل صوتی انتخاب نشده است. ابتدا از دکمه انتخاب فایل استفاده کن.','agent-warning');return}await analyze();agentSay('تحلیل تمام شد. نتیجه در کارت «تحلیل موسیقی» نمایش داده شده است.');return}
+ if(/(?:ریورب|ریبرب).*(?:صفر|خاموش)/.test(q)){ $('fxReverb').value=0;$('fxReverb').dispatchEvent(new Event('input'));state.processed=null;agentSay('ریورب خاموش شد. برای شنیدن نتیجه، فرمان «پردازش را اجرا کن» را بده.');return}
+ if(pct&&/ریورب|ریبرب/.test(q)){const n=clamp(persianNumber(pct[1]),0,50);$('fxReverb').value=n;$('fxReverb').dispatchEvent(new Event('input'));state.processed=null;agentSay('مقدار ریورب روی '+n+' درصد تنظیم شد. هنوز روی صدا رندر نشده؛ فرمان اجرای پردازش را بده.');return}
+ const gain=q.match(/(?:گین|gain)\s*(?:eq)?\s*(?:را|رو)?\s*(?:روی|به)?\s*([+\-−]?[۰-۹0-9]{1,2})\s*(?:دسیبل|db)/);
+ if(gain){const n=clamp(persianNumber(gain[1].replace('−','-')),-12,12);$('fxEqGain').value=n;$('fxEqGain').dispatchEvent(new Event('input'));state.processed=null;agentSay('Gain باند EQ روی '+n+' dB تنظیم شد. برای شنیدن نتیجه، پردازش را اجرا کن.');return}
+ if(/بازنشانی|ریست افکت/.test(q)){$('mobileResetFx')?.click();state.processed=null;agentSay('پارامترهای افکت به مقدار پیش‌فرض برگشتند.');return}
+ if(/پردازش|رندر|اعمال افکت/.test(q)){if(!hasFile){agentSay('برای پردازش، ابتدا فایل صوتی انتخاب کن.','agent-warning');return}await render();agentSay('پردازش انجام شد. اکنون می‌توانی نسخه پردازش‌شده را پخش یا به WAV صادر کنی.');return}
+ if(/پخش|گوش بده|بشنو/.test(q)){if(!hasFile){agentSay('فایلی برای پخش وجود ندارد. ابتدا فایل صوتی انتخاب کن.','agent-warning');return}await audioContext().resume();preview(state.processed||state.buffer);agentSay(state.processed?'نسخه پردازش‌شده در حال پخش است.':'نسخه اصلی در حال پخش است.');return}
+ if(/(?:خروجی|دانلود|ذخیره).*(?:wav|صدا|فایل)|wav/.test(q)){if(!hasFile){agentSay('ابتدا فایل صوتی انتخاب کن.','agent-warning');return}const b=state.processed||await render();download(wavBlob(b),'bokan-agent-master.wav');agentSay('فایل WAV ساخته شد و دانلود آن آغاز شد.');return}
+ if(/(?:وضعیت|فایل فعلی|چه فایلی)/.test(q)){agentSay(hasFile?'فایل فعلی: '+state.file.name+'، مدت '+fmtTime(state.buffer.duration)+'، '+state.buffer.sampleRate+' هرتز، '+state.buffer.numberOfChannels+' کانال.':'هنوز فایلی انتخاب نشده است.');return}
+ agentSay('این فرمان را هنوز نمی‌شناسم. فعلاً می‌توانم تحلیل، تنظیم ریورب و EQ، رندر افکت‌ها، پخش، خروجی WAV و جابه‌جایی بین بخش‌ها را انجام دهم.','agent-warning');
+}
+window.BokanMobileAgent={run:agentRun,getStatus:()=>({file:state.file?.name||null,duration:state.buffer?.duration||null,processed:!!state.processed})};
+$('mobileAgentForm')?.addEventListener('submit',async e=>{e.preventDefault();const input=$('mobileAgentInput'),value=input?.value||'';if(!value.trim())return;input.value='';try{await agentRun(value)}catch(err){agentSay('اجرای فرمان با خطا روبه‌رو شد: '+err.message,'agent-warning')}});
+document.querySelectorAll('[data-agent-command]').forEach(button=>button.addEventListener('click',async()=>{try{await agentRun(button.dataset.agentCommand)}catch(err){agentSay('خطا: '+err.message,'agent-warning')}}));
+
 set('aiOverallStatus','پردازش محلی مرورگر');
 set('aiConnectionHint','بدون اتصال به رایانه، حساب ابری یا کلید API؛ فایل صوتی روی همین گوشی پردازش می‌شود.');
 set('aiEngineNotes','هسته پردازش موبایل فعال است. این نسخه تحلیل و افکت‌های پایه را در مرورگر اجرا می‌کند؛ جداسازی Stem و تولید مولد موسیقی هنوز فعال نیستند.');
