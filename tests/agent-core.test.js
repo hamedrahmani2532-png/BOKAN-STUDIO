@@ -1,0 +1,39 @@
+'use strict';
+const test=require('node:test');
+const assert=require('node:assert/strict');
+require('../ai-engine/agent-core.js');
+const core=global.window.BokanAgentCore;
+
+test('agent identifies audio analysis and file prerequisites',()=>{
+ const r=core.understand('فایل را تحلیل موسیقی کن',{hasFile:false});
+ assert.equal(r.intent,'analyze_audio');
+ assert.ok(r.missing.some(x=>x.includes('فایل صوتی')));
+});
+test('agent extracts BPM and reverb controls',()=>{
+ const r=core.understand('تمپو ۱۲۸ BPM و ریورب ۲۵ درصد',{hasFile:true});
+ assert.equal(r.bpm,128);
+ assert.equal(r.reverb,25);
+});
+test('agent detects wordless vocal and instrument relationships',()=>{
+ const r=core.understand('یک قطعه دبکه با تحریر بی کلام و زرنا و دربوکا بساز');
+ assert.equal(r.vocal,'wordless');
+ assert.ok(r.roles.includes('zurna'));
+ assert.ok(r.roles.includes('darbuka'));
+ assert.ok(r.relationships.length>=2);
+});
+test('agent identifies contradictory vocal requirements',()=>{
+ const r=core.understand('یک موسیقی بی کلام با تحریر وکال بساز');
+ assert.ok(r.conflicts.some(x=>x.includes('تعارض')));
+});
+test('creative request produces three alternatives and critique',()=>{
+ const r=core.understand('یک قطعه سینمایی حماسی با تحریر بی کلام بساز');
+ assert.equal(r.options.length,3);
+ assert.ok(r.critique.length>0);
+ assert.match(core.format(r),/سه معماری پیشنهادی/);
+});
+test('unknown request returns a useful creative brief without claiming generation',()=>{
+ const r=core.understand('برای این ایده چه ساختاری پیشنهاد می‌کنی؟');
+ const out=core.format(r);
+ assert.match(out,/مرز اجرایی/);
+ assert.match(out,/تولید کامل موسیقی/);
+});
