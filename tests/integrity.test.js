@@ -9,12 +9,15 @@ const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
 const exists = (p) => fs.existsSync(path.join(root, p));
 
 test('all JS element IDs exist in HTML and are unique', () => {
-  const js = read('app.js');
+  const appJs = read('app.js');
+  const workJs = read('pro/workspace.js');
   const html = read('index.html');
-  const ids = [...js.matchAll(/\$\('#([A-Za-z0-9_-]+)'\)/g)].map((m) => m[1]);
   const htmlIds = [...html.matchAll(/id="([^"]+)"/g)].map((m) => m[1]);
   const set = new Set(htmlIds);
-  const missing = [...new Set(ids)].filter((id) => !set.has(id));
+  const appIds = [...appJs.matchAll(/\$\('#([A-Za-z0-9_-]+)'\)/g)].map((m) => m[1]);
+  const workIds = [...workJs.matchAll(/\$\('([A-Za-z0-9_-]+)'\)/g)].map((m) => m[1]);
+  assert.ok(workIds.length > 30);
+  const missing = [...new Set([...appIds, ...workIds])].filter((id) => !set.has(id));
   const duplicates = htmlIds.filter((id, i) => htmlIds.indexOf(id) !== i);
   assert.deepEqual(missing, []);
   assert.deepEqual(duplicates, []);
@@ -27,20 +30,26 @@ test('scripts load core.js before app.js, then snow.js', () => {
   const snowAt = html.indexOf('<script src="snow.js"></script>');
   assert.ok(coreAt > -1 && appAt > -1 && snowAt > -1);
   assert.ok(coreAt < appAt && appAt < snowAt);
+  for (const f of ['pro/model.js', 'pro/wav.js', 'pro/dsp.js', 'pro/analysis.js', 'pro/sequencer.js', 'pro/mixer.js', 'pro/store.js', 'pro/recorder.js', 'pro/workspace.js', 'pro/pro.css', 'pro/gate-worklet.js']) {
+    assert.ok(exists(f), 'missing ' + f);
+  }
+  assert.ok(html.includes('pro/workspace.js'));
+  assert.ok(html.includes('pro/pro.css'));
+  assert.ok(exists('ARCHITECTURE.md'));
 });
 
 test('navigation targets and page sections match', () => {
   const html = read('index.html');
   const js = read('app.js');
-  const order = [...js.matchAll(/'([a-z]+)'/g)];
   const pageOrder = js.match(/const pageOrder=\[([^\]]+)\]/)[1].split(',').map((s) => s.replace(/['\s]/g, ''));
+  assert.ok(pageOrder.includes('pro'));
   for (const page of pageOrder) {
     assert.ok(html.includes(`id="page-${page}"`), `missing page-${page}`);
   }
   for (const m of html.matchAll(/data-(?:page|go|book-page)="([^"]+)"/g)) {
     assert.ok(pageOrder.includes(m[1]), `unknown page target: ${m[1]}`);
   }
-  assert.ok(order.length > 0);
+  assert.ok(html.includes('data-page="pro"'));
 });
 
 test('all local asset references are relative for /BOKAN-STUDIO/ hosting', () => {
@@ -101,6 +110,7 @@ test('GitHub Pages workflow is preserved and a test workflow exists', () => {
 });
 
 test('README shows current version', () => {
-  assert.ok(read('README_FA.md').startsWith('# BOKAN STUDIO — نسخه 2.1'));
+  assert.ok(read('README_FA.md').startsWith('# BOKAN STUDIO — نسخه 2.2'));
+  assert.ok(read('README_FA.md').includes('OFFLINE MUSIC PRO'));
   assert.ok(read('README_FA.md').includes('https://hamedrahmani2532-png.github.io/BOKAN-STUDIO/'));
 });
