@@ -12,7 +12,7 @@ The on-device workspace currently provides:
 - A rough ranking of dominant pitch classes using Goertzel spectral measurements.
 - Offline rendering with high-pass and low-pass filters, one peaking EQ band, dynamics compression, and algorithmic reverb.
 - Playback and 16-bit PCM WAV export.
-- Initial local vocal-analysis module: voiced-frame detection, monophonic F0 estimation, note segmentation, approximate cents deviation, and a heuristic vibrato indicator. Analysis is capped to the first 60 seconds and internally downsampled for mobile performance.
+- Initial local vocal-analysis module: voiced-frame detection, monophonic F0 estimation, note segmentation, approximate cents deviation, and a heuristic vibrato indicator. Analysis is capped to the first 60 seconds and internally downsampled for mobile performance. It now renders a horizontally scrollable pitch-contour chart and a separate note-segment lane; the chart is a visualization of the same estimated F0 data, not a polyphonic transcription.
 
 All selected audio remains in the browser session and is processed locally. The web app does not upload the selected audio to a BOKAN server.
 
