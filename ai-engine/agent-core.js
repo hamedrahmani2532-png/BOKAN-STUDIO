@@ -26,6 +26,28 @@ function options(d){const wordless=d.vocal==='wordless'||d.roles.includes('wordl
 {name:'B · پاسخ‌وپرسش',architecture:d.styles.includes('dabke')?'پرکاشن اصلی با زینت‌های کوتاه؛ ساز لید بین جمله‌های ریتمیک پاسخ بدهد.':'جمله اصلی و پاسخ در رجیستر متفاوت؛ تغییر بافت هر چهار یا هشت میزان.',vocal:wordless?'تحریر پاسخ‌گو با واکه متفاوت و طول نت متغیر.':'پاسخ ساز به‌جای وکال؛ فضای ملودی حفظ شود.',risk:'پاسخ‌ها نباید جمله اصلی را بپوشانند.'},
 {name:'C · اوج تدریجی',architecture:d.styles.includes('cinematic')?'درون‌مایه کم‌حجم، پد کنترل‌شده، ضربه‌های سینمایی با فاصله و اوج لایه‌ای.':'شروع با یک لایه شاخص، افزودن تدریجی پرکاشن و هارمونی، توقف کوتاه پیش از اوج.',vocal:wordless?'تحریر در اوج با دامنه محدود و فرود مشخص؛ نه تحریر ممتد.':'اوج با تغییر رجیستر و تراکم، نه فقط افزایش ولوم.',risk:'اوج زودهنگام، فضای رشد ادامه قطعه را می‌گیرد.'}
 ]}
+function measureAudio(buffer){
+ if(!buffer||!buffer.length||!buffer.sampleRate)return null;
+ const sr=buffer.sampleRate,channels=buffer.numberOfChannels||1,duration=buffer.duration||buffer.length/sr;
+ const stride=Math.max(1,Math.floor(sr/11025)),effectiveRate=sr/stride,n=1024,hop=n*8,maxSamples=Math.min(buffer.length,Math.floor(sr*30));
+ const read=(channel,index)=>buffer.getChannelData(channel)[index]||0;
+ let sum=0,peak=0,clip=0,count=0,stereoCross=0,leftEnergy=0,rightEnergy=0;
+ for(let i=0;i<maxSamples;i+=stride){let v=0;for(let c=0;c<channels;c++)v+=read(c,i)/channels;sum+=v*v;peak=Math.max(peak,Math.abs(v));if(Math.abs(v)>=.999)clip++;count++}
+ const frames=[],band={low:0,mid:0,high:0};
+ const frameCount=Math.min(24,Math.max(1,Math.floor((maxSamples/stride-n)/hop)+1));
+ for(let f=0;f<frameCount;f++){
+  const start=f*hop,mono=new Float64Array(n);let e=0,z=0,prev=0;
+  for(let i=0;i<n;i++){const idx=(start+i)*stride;let v=0;for(let c=0;c<channels;c++)v+=read(c,idx)/channels;mono[i]=v;e+=v*v;if(i&&((v>=0)!==(prev>=0)))z++;prev=v}
+  const rms=Math.sqrt(e/n);let power=0,weighted=0,geoLog=0,arith=0,bins=0;
+  for(let k=1;k<512;k++){const omega=2*Math.PI*k/n,co=2*Math.cos(omega);let a=0,b=0;for(let i=0;i<n;i++){const q=mono[i]+co*a-b;b=a;a=q}const p=Math.max(1e-16,a*a+b*b-co*a*b),hz=k*effectiveRate/n;power+=p;weighted+=hz*p;geoLog+=Math.log(p);arith+=p;bins++;if(hz<180)band.low+=p;else if(hz<2500)band.mid+=p;else band.high+=p}
+  frames.push({rms,centroid:power?weighted/power:0,flatness:Math.exp(geoLog/bins)/(arith/bins||1),zcr:z/(n-1)});
+ }
+ if(channels>1){const step=Math.max(1,Math.floor(maxSamples/5000));for(let i=0;i<maxSamples;i+=step){const l=read(0,i),r=read(1,i);stereoCross+=l*r;leftEnergy+=l*l;rightEnergy+=r*r}}
+ const levels=frames.map(x=>20*Math.log10(Math.max(x.rms,1e-8))).sort((a,b)=>a-b),pct=p=>levels[Math.min(levels.length-1,Math.floor((levels.length-1)*p))]||-160;
+ const total=band.low+band.mid+band.high||1,rmsValue=Math.sqrt(sum/Math.max(1,count));
+ const result={duration:Math.round(duration*10)/10,sampleRate:sr,channels,rmsDb:20*Math.log10(Math.max(rmsValue,1e-8)),peakDb:20*Math.log10(Math.max(peak,1e-8)),crestDb:20*Math.log10(Math.max(peak,1e-8)/Math.max(rmsValue,1e-8)),dynamicRangeDb:Math.round((pct(.9)-pct(.1))*10)/10,clippedPercent:Math.round(clip/Math.max(1,count)*10000)/100,centroidHz:Math.round(frames.reduce((a,x)=>a+x.centroid,0)/frames.length),flatness:Math.round(frames.reduce((a,x)=>a+x.flatness,0)/frames.length*1000)/1000,zeroCrossing:Math.round(frames.reduce((a,x)=>a+x.zcr,0)/frames.length*1000)/1000,lowShare:Math.round(band.low/total*100),midShare:Math.round(band.mid/total*100),highShare:Math.round(band.high/total*100),stereoCorrelation:channels>1?Math.round(stereoCross/Math.sqrt(Math.max(1e-12,leftEnergy*rightEnergy))*100)/100:null};
+ result.flags=[];if(result.clippedPercent>.1)result.flags.push('نشانه‌ای از کلیپینگ دیده شد؛ قله‌ها را بررسی کن.');if(result.crestDb>18)result.flags.push('ضریب قله به میانگین زیاد است؛ دینامیک گذرا برجسته است.');if(result.dynamicRangeDb<4)result.flags.push('دامنه تغییر سطح محدود است؛ احتمال فشردگی زیاد وجود دارد، اما اثبات کمپرسور نیست.');if(result.flatness>.35)result.flags.push('طیف نسبتاً نویزی/پهن‌باند است؛ این شاخص به‌تنهایی نوع ساز یا افکت را مشخص نمی‌کند.');return result;
+}
 function understand(raw,ctx={}){
  const s=norm(raw),rank=INTENTS.map(([id,terms,needsFile])=>({id,score:terms.reduce((n,t)=>n+(s.includes(norm(t))?1:0),0),needsFile:!!needsFile})).filter(x=>x.score).sort((a,b)=>b.score-a.score);
  const intent=rank[0]||{id:'creative_brief',score:0,needsFile:false};
@@ -34,7 +56,7 @@ function understand(raw,ctx={}){
  if(has(s,['شاد','امیدوار','روشن']))mood.push('uplifting');
  if(has(s,['مرموز','تیره','پر تنش']))mood.push('tense');
  if(has(s,['حماسی','باشکوه']))mood.push('majestic');
- const d={text:s,intent:intent.id,confidence:rank.length?Math.min(.98,.58+intent.score*.12):.42,hasFile:!!ctx.hasFile,needsFile:intent.needsFile,bpm:extractNumber(s,'bpm',40,220)||extractNumber(s,'تمپو',40,220),reverb:extractNumber(s,'ریورب',0,50),styles,roles,mood,energy:energy(s),vocal:vocal(s)};
+ const d={text:s,intent:intent.id,confidence:rank.length?Math.min(.98,.58+intent.score*.12):.42,hasFile:!!ctx.hasFile,needsFile:intent.needsFile,bpm:extractNumber(s,'bpm',40,220)||extractNumber(s,'تمپو',40,220),reverb:extractNumber(s,'ریورب',0,50),styles,roles,mood,energy:energy(s),vocal:vocal(s),audio:measureAudio(ctx.buffer)};
  d.conflicts=[];
  if(d.energy==='low'&&has(s,['کوبنده','انفجاری','انرژی بالا']))d.conflicts.push('انرژی پایین و ضربه‌گذاری انفجاری هم‌زمان خواسته شده‌اند؛ باید انرژی ریتم از فضای کلی جدا شود.');
  if(d.vocal==='instrumental'&&roles.includes('wordless_vocal'))d.conflicts.push('«بدون وکال» با درخواست تحریر بی‌کلام تعارض دارد.');
@@ -44,6 +66,7 @@ function understand(raw,ctx={}){
  if(roles.includes('zurna'))d.relationships.push('زرنا/مزمار در رجیستر میانی و بالا به فضای فرکانسی نیاز دارد؛ سینث روشن یا وکال پرتحریر می‌تواند آن را بپوشاند.');
  if(roles.includes('darbuka'))d.relationships.push('الگوی دربوکا باید با کیک و بیس از نظر زیرتقسیم ریتمی قفل شود؛ تکرار هم‌زمان همه ضربه‌ها تراکم می‌سازد.');
  if(d.energy==='high')d.relationships.push('برای انرژی بالا، کنتراست سکوت و ورود لایه‌ها معمولاً از افزایش دائمی تعداد سازها مؤثرتر است.');
+ if(d.audio){if(d.audio.lowShare>55)d.relationships.push('اندازه‌گیری فایل نشان می‌دهد سهم انرژی پایین زیاد است؛ فضای کیک/بیس را با سازهای بم دوباره بررسی کن.');if(d.audio.highShare>45)d.relationships.push('سهم انرژی بالا برجسته است؛ پیش از افزودن زنگ/سینث روشن، تیزی و هم‌پوشانی را کنترل کن.');if(d.audio.stereoCorrelation!==null&&d.audio.stereoCorrelation<.15)d.relationships.push('همبستگی استریو پایین است؛ سازگاری مونو و فاز را قبل از مستر بررسی کن.');}
  d.options=options(d);d.critique=[];
  if(styles.length>2)d.critique.push('سبک‌های زیادی انتخاب شده‌اند؛ یک سبک باید هویت اصلی و بقیه فقط رنگ‌آمیزی باشند.');
  if(roles.length>4)d.critique.push('نقش‌های زیادی هم‌زمان آمده‌اند؛ لید، ریتم و پس‌زمینه را جدا کن.');
@@ -58,6 +81,7 @@ function format(d){
  const a=['برداشت از درخواست: '+(labels[d.intent]||'درخواست موسیقایی')+' · اطمینان '+Math.round(d.confidence*100)+'٪'];
  if(d.bpm)a.push('تمپوی درخواستی: '+d.bpm+' BPM');if(d.reverb!==null)a.push('ریورب درخواستی: '+d.reverb+'٪');
  if(d.styles.length)a.push('جهت‌های سبکی: '+d.styles.join('، '));if(d.roles.length)a.push('نقش‌ها/سازها: '+d.roles.join('، '));if(d.mood.length)a.push('حس: '+d.mood.join('، '));if(d.energy!=='unspecified')a.push('انرژی: '+d.energy);
+ if(d.audio){a.push('شواهد اندازه‌گیری‌شده از فایل:\nمدت '+d.audio.duration+'s · '+d.audio.sampleRate+' Hz · '+d.audio.channels+' کانال · RMS '+d.audio.rmsDb.toFixed(1)+' dBFS · Peak '+d.audio.peakDb.toFixed(1)+' dBFS · Crest '+d.audio.crestDb.toFixed(1)+' dB · Dynamic range '+d.audio.dynamicRangeDb+' dB\nتوزیع باند: پایین '+d.audio.lowShare+'٪، میانی '+d.audio.midShare+'٪، بالا '+d.audio.highShare+'٪ · مرکز طیفی '+d.audio.centroidHz+' Hz · Flatness '+d.audio.flatness+' · ZCR '+d.audio.zeroCrossing+(d.audio.stereoCorrelation===null?'':' · همبستگی استریو '+d.audio.stereoCorrelation));if(d.audio.flags.length)a.push('هشدارهای QC:\n• '+d.audio.flags.join('\n• '));}
  if(d.conflicts.length)a.push('تعارض‌ها:\n• '+d.conflicts.join('\n• '));if(d.relationships.length)a.push('ارتباط لایه‌ها:\n• '+d.relationships.join('\n• '));
  if(['create_music','creative_brief'].includes(d.intent)){a.push('سه معماری پیشنهادی:');for(const o of d.options)a.push(o.name+'\n'+o.architecture+'\nوکال: '+o.vocal+'\nریسک: '+o.risk);if(d.critique.length)a.push('نقد و کنترل کیفیت:\n• '+d.critique.join('\n• '))}
  a.push('مسیر کار:\n۱. '+d.plan.join('\n۲. '));if(d.missing.length)a.push('پیش‌نیاز:\n• '+d.missing.join('\n• '));
