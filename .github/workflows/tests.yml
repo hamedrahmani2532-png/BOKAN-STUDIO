@@ -1,0 +1,31 @@
+name: Test BOKAN STUDIO
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Check JavaScript syntax
+        run: |
+          node --check core.js
+          node --check app.js
+          node --check snow.js
+          node --check sw.js
+
+      - name: Run automated tests
+        run: node --test tests/*.test.js

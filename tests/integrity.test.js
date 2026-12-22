@@ -1,0 +1,106 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const root = path.resolve(__dirname, '..');
+const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
+const exists = (p) => fs.existsSync(path.join(root, p));
+
+test('all JS element IDs exist in HTML and are unique', () => {
+  const js = read('app.js');
+  const html = read('index.html');
+  const ids = [...js.matchAll(/\$\('#([A-Za-z0-9_-]+)'\)/g)].map((m) => m[1]);
+  const htmlIds = [...html.matchAll(/id="([^"]+)"/g)].map((m) => m[1]);
+  const set = new Set(htmlIds);
+  const missing = [...new Set(ids)].filter((id) => !set.has(id));
+  const duplicates = htmlIds.filter((id, i) => htmlIds.indexOf(id) !== i);
+  assert.deepEqual(missing, []);
+  assert.deepEqual(duplicates, []);
+});
+
+test('scripts load core.js before app.js, then snow.js', () => {
+  const html = read('index.html');
+  const coreAt = html.indexOf('<script src="core.js"></script>');
+  const appAt = html.indexOf('<script src="app.js"></script>');
+  const snowAt = html.indexOf('<script src="snow.js"></script>');
+  assert.ok(coreAt > -1 && appAt > -1 && snowAt > -1);
+  assert.ok(coreAt < appAt && appAt < snowAt);
+});
+
+test('navigation targets and page sections match', () => {
+  const html = read('index.html');
+  const js = read('app.js');
+  const order = [...js.matchAll(/'([a-z]+)'/g)];
+  const pageOrder = js.match(/const pageOrder=\[([^\]]+)\]/)[1].split(',').map((s) => s.replace(/['\s]/g, ''));
+  for (const page of pageOrder) {
+    assert.ok(html.includes(`id="page-${page}"`), `missing page-${page}`);
+  }
+  for (const m of html.matchAll(/data-(?:page|go|book-page)="([^"]+)"/g)) {
+    assert.ok(pageOrder.includes(m[1]), `unknown page target: ${m[1]}`);
+  }
+  assert.ok(order.length > 0);
+});
+
+test('all local asset references are relative for /BOKAN-STUDIO/ hosting', () => {
+  const html = read('index.html');
+  for (const m of html.matchAll(/(?:src|href)="([^"]+)"/g)) {
+    const value = m[1];
+    assert.ok(!value.startsWith('/'), `absolute path is not allowed: ${value}`);
+    assert.ok(!/^https?:\/\//.test(value), `unexpected external reference: ${value}`);
+    if (!value.startsWith('#')) assert.ok(exists(value), `missing file: ${value}`);
+  }
+  assert.ok(!read('sitemap.xml').includes('YOUR-DOMAIN'));
+  assert.ok(read('sitemap.xml').includes('https://hamedrahmani2532-png.github.io/BOKAN-STUDIO/'));
+});
+
+test('PWA manifest is valid and icons exist with correct formats', () => {
+  const manifest = JSON.parse(read('manifest.webmanifest'));
+  assert.equal(manifest.start_url.startsWith('./'), true);
+  const pngs = manifest.icons.filter((i) => i.type === 'image/png');
+  assert.ok(pngs.some((i) => i.sizes === '192x192'));
+  assert.ok(pngs.some((i) => i.sizes === '512x512'));
+  for (const icon of manifest.icons) {
+    assert.ok(exists(icon.src), `missing icon ${icon.src}`);
+    assert.ok(!icon.src.startsWith('/'));
+  }
+  for (const [src, size] of [['icons/icon-192.png', 192], ['icons/icon-512.png', 512]]) {
+    const buf = fs.readFileSync(path.join(root, src));
+    assert.deepEqual([...buf.subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10]);
+    assert.equal(buf.readUInt32BE(16), size);
+    assert.equal(buf.readUInt32BE(20), size);
+  }
+});
+
+test('service worker cache lists existing local assets and a fresh version', () => {
+  const sw = read('sw.js');
+  const version = sw.match(/const CACHE='([^']+)'/)[1];
+  assert.notEqual(version, 'bokan-studio-v2-1-0');
+  const assets = sw.match(/const ASSETS=\[([^\]]+)\]/)[1];
+  for (const m of assets.matchAll(/'([^']+)'/g)) {
+    const p = m[1];
+    if (p === './') continue;
+    assert.ok(exists(p.replace(/^\.\//, '')), `missing cached asset ${p}`);
+  }
+  assert.ok(assets.includes('./core.js'));
+  assert.ok(assets.includes('./icons/icon-192.png'));
+  assert.ok(assets.includes('./icons/icon-512.png'));
+  assert.ok(sw.includes('res.ok'));
+});
+
+test('GitHub Pages workflow is preserved and a test workflow exists', () => {
+  const pages = read('.github/workflows/pages.yml');
+  assert.ok(pages.includes('actions/configure-pages@v5'));
+  assert.ok(pages.includes('actions/upload-pages-artifact@v3'));
+  assert.ok(pages.includes('actions/deploy-pages@v4'));
+  assert.ok(pages.includes('branches: [main]'));
+  const tests = read('.github/workflows/tests.yml');
+  assert.ok(tests.includes('node --test'));
+  assert.ok(tests.includes('node --check'));
+});
+
+test('README shows current version', () => {
+  assert.ok(read('README_FA.md').startsWith('# BOKAN STUDIO — نسخه 2.1'));
+  assert.ok(read('README_FA.md').includes('https://hamedrahmani2532-png.github.io/BOKAN-STUDIO/'));
+});

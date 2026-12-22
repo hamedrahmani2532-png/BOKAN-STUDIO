@@ -334,3 +334,27 @@ footer span{color:#bfe6ff}
 .tool-card,.panel,.knowledge-card,.project-card,.dash-tool,.dash-stats>div,.dash-recent{box-shadow:0 12px 32px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.07)}
 .create-panel,.hero{box-shadow:0 20px 60px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.1)}
 @media(prefers-reduced-motion:reduce){.pomegranate{animation:none}}
+
+/* ---------- بهبود لایه‌بندی، خوانایی و کارایی موبایل (بدون تغییر هویت بصری) ---------- */
+.topbar{z-index:30}
+.sidebar{z-index:25}
+.modal{z-index:50}
+#snowCanvas{z-index:5}
+.pomegranate{z-index:5}
+@media(max-width:700px){
+  body{background-attachment:scroll}
+  .brand small{font-size:10px}
+  .engine-state{font-size:11px}
+  .dash-stats small,.dash-stats span,.dash-section-title>span,.dash-tool small,.dash-tool>span:not(.dash-tool-icon),.workflow-list small,.dash-note p{font-size:12px;line-height:1.85}
+  .workflow-list b{font-size:13px}
+  .tool-card p,.knowledge-card p,.project-card small,.backup-panel p,.notice p,.panel-title .muted,.scale-info{font-size:12px;line-height:1.9}
+  .book-tab{font-size:12px}
+  .book-turn{font-size:12px}
+  .book-count{font-size:11px}
+  .chip,.eyebrow,.side-label{font-size:10px}
+  .dash-tool{min-height:168px}
+  .book-turn{min-height:46px}
+  .step{height:52px}
+  .nav{padding:10px 14px}
+  .pomegranate{width:56px;height:56px;left:4px;bottom:4px;opacity:.9}
+}
