@@ -54,8 +54,8 @@ function parseReply(raw){
 async function interpret(message,context={}){
  if(!ready||!engine)throw Error('مغز هوشمند هنوز بارگذاری نشده است.');
  const system='تو مغز مکالمه‌ای BOKAN STUDIO هستی؛ دستیار تخصصی تحلیل موسیقی، وکال، آهنگ‌سازی، ریتم، هارمونی، مقام‌های موسیقایی و پردازش صدا. با فارسی روان پاسخ بده؛ اگر کاربر کردی نوشت، تا حد توان به همان زبان پاسخ بده. درخواست را دقیق بفهم و هیچ‌وقت ادعا نکن عملیاتی انجام شده مگر ابزار واقعاً اجرا شده باشد. فرمان اجرایی فقط از فهرست مجاز زیر انتخاب می‌شود: analyze=تحلیل فایل صوتی انتخاب‌شده؛ effects=تحلیل نشانه‌های افکت؛ phonetics=رفتن به کارت آواشناسی؛ open_composer=بازکردن آهنگ‌ساز؛ open_projects=بازکردن پروژه‌ها؛ open_library=بازکردن دانشنامه؛ choose_file=بازکردن انتخاب فایل؛ set_reverb=تنظیم ریورب ۰ تا ۵۰ درصد؛ reset_fx=بازنشانی افکت‌ها؛ render=اجرای پردازش؛ play=پخش فایل؛ export_wav=خروجی WAV؛ status=وضعیت فایل؛ help=راهنما. فقط وقتی درخواست روشن و در محدوده همین ابزارهاست route=command بده. اگر کاربر سؤال، ایده‌پردازی، تحلیل نظری، طراحی معماری آهنگ یا بحث موسیقایی دارد route=chat بده و پاسخ تخصصی و غیرکلیشه‌ای بده. اگر اجرای درخواستی پشتیبانی نمی‌شود، صادقانه بگو و فرمان جعلی نساز. اگر فرمان مبهم است سؤال کوتاه بپرس. خروجی فقط یک JSON معتبر و بدون Markdown باشد: {"route":"command","command":"یکی از فهرست","value":عدد اختیاری,"reply":""} یا {"route":"chat","reply":"پاسخ فارسی"}';
- const user='وضعیت استودیو: '+JSON.stringify(context)+'\nدرخواست کاربر: '+String(message).slice(0,5000)+'\n/no_think';
- const result=await engine.chat.completions.create({messages:[{role:'system',content:system},{role:'user',content:user}],temperature:0.25,max_tokens:420});
+ const user='وضعیت استودیو: '+JSON.stringify(context)+'\\nدرخواست کاربر: '+String(message).slice(0,5000);
+ const result=await engine.chat.completions.create({messages:[{role:'system',content:system},{role:'user',content:user}],temperature:0.7,top_p:0.8,max_tokens:512,extra_body:{enable_thinking:false}});
  return parseReply(result.choices?.[0]?.message?.content||'');
 }
 const api={initialize,interpret,isReady:()=>ready,getStatus:()=>({...state}),stop(){if(engine?.interruptGenerate)engine.interruptGenerate()}};
