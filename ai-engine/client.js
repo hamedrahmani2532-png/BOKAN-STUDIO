@@ -241,7 +241,7 @@ function setupAgentSpeechInput(){
  const button=$('agentMicBtn'),input=$('mobileAgentInput'),status=$('agentVoiceStatus');
  if(!button)return;
  if(!SpeechRecognition){button.disabled=true;button.title='تشخیص گفتار در این مرورگر پشتیبانی نمی‌شود';if(status)status.textContent+=' · ورودی صوتی در این مرورگر پشتیبانی نمی‌شود؛ از Chrome استفاده کن.';return}
- agentRecognition=new SpeechRecognition();agentRecognition.lang='fa-IR';agentRecognition.continuous=false;agentRecognition.interimResults=false;agentRecognition.maxAlternatives=1;
+ agentRecognition=new SpeechRecognition();agentRecognition.lang=$('agentSpeechLang')?.value||'fa-IR';$('agentSpeechLang')?.addEventListener('change',()=>{if(agentRecognition&&!agentListening)agentRecognition.lang=$('agentSpeechLang').value});agentRecognition.continuous=false;agentRecognition.interimResults=false;agentRecognition.maxAlternatives=1;
  agentRecognition.onstart=()=>{agentListening=true;button.textContent='■ توقف';button.classList.add('recording');if(status)status.textContent='در حال شنیدن فرمان فارسی…'};
  agentRecognition.onresult=async event=>{const transcript=event.results?.[0]?.[0]?.transcript?.trim();if(!transcript)return;input.value=transcript;if(status)status.textContent='فرمان دریافت شد؛ در حال اجرا…';try{await agentRun(transcript)}catch(error){agentSay('اجرای فرمان صوتی ناموفق بود: '+error.message,'agent-warning')}};
  agentRecognition.onerror=event=>{if(status)status.textContent=event.error==='not-allowed'?'دسترسی میکروفون داده نشد؛ مجوز سایت را در مرورگر فعال کن.':'خطای تشخیص گفتار: '+event.error};
