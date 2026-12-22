@@ -18,6 +18,29 @@ page.innerHTML=`
 <div class="mc-pane mc-hidden" data-pane="tv"><div class="mc-card"><h3>تلویزیون اینترنتی و IPTV</h3><p>پخش روی گوشی از طریق اینترنت انجام می‌شود. آدرس استریم یا فهرست M3U مجاز خودت را وارد کن؛ اطلاعات Hotbird و Badr فقط موقعیت ماهواره‌اند و به‌تنهایی لینک پخش اینترنتی نیستند.</p><div class="mc-grid"><div class="mc-card"><h3>پخش زنده</h3><label class="mc-field">آدرس کانال (M3U8 / HLS یا MP4)<input id="mcReceiverUrl" type="url" dir="ltr" value="https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8"></label><div class="mc-actions"><button class="mc-btn" id="mcTvConnect">پخش کانال</button><button class="mc-btn secondary" id="mcTvDisconnect">توقف</button></div><div class="mc-status" id="mcTvStatus">لینک آزمایشی آماده است؛ برای آزمون پخش، دکمه «پخش کانال» را بزن.</div><video id="mcTvPlayer" class="mc-preview" controls playsinline style="width:100%;max-height:520px;background:#000"></video><p class="mc-help">کیفیت 4K فقط وقتی پخش می‌شود که خود منبع، ویدئوی 4K ارائه کند و دستگاه/مرورگر کُدک آن را پشتیبانی کند.</p></div><div class="mc-card"><h3>فهرست کانال‌ها (M3U)</h3><label class="mc-field">بارگذاری فایل M3U / M3U8<input id="mcTvPlaylist" type="file" accept=".m3u,.m3u8,audio/x-mpegurl,application/vnd.apple.mpegurl"></label><label class="mc-field">یا نشانی اینترنتی فهرست<input id="mcTvPlaylistUrl" type="url" dir="ltr" placeholder="https://example.com/playlist.m3u"></label><div class="mc-actions"><button class="mc-btn" id="mcTvLoadUrl">دریافت فهرست اینترنتی</button></div><label class="mc-field">جست‌وجو در کانال‌ها<input id="mcTvSearch" placeholder="نام شبکه یا دسته…"></label><select id="mcTvChannel" aria-label="انتخاب کانال"><option value="">ابتدا فهرست را بارگذاری کن</option></select><button class="mc-btn" id="mcTvPlaySelected">پخش کانال انتخاب‌شده</button><div class="mc-status" id="mcPlaylistStatus"></div><p class="mc-help">برخی فهرست‌ها به‌دلیل محدودیت CORS، نیاز به ورود، یا محدودیت منطقه‌ای در مرورگر باز نمی‌شوند. فقط از اشتراک‌ها و منابع مجاز استفاده کن.</p></div></div><p class="mc-help">کانال‌های آماده: آی‌فیلم فارسی، ایران اینترنشنال، GEM Food و یورتایم؛ برای هرکدام گزینه‌های منبع جداگانه در فهرست انتخاب کانال قرار دارد.</p><h3 style="margin-top:22px">موقعیت‌های ماهواره‌ای</h3><div class="mc-channels"><div class="mc-channel"><b>Hotbird · 13°E</b><small>موقعیت مداری ماهواره</small><small>برای گوشی لازم است لینک IPTV جداگانه داشته باشی.</small></div><div class="mc-channel"><b>Badr / Arabsat · 26°E</b><small>موقعیت مداری ماهواره</small><small>اطلاعات فرکانس جایگزین لینک اینترنتی نیست.</small></div></div></div></div>
 <div class="mc-pane mc-hidden" data-pane="social"><div class="mc-grid"><div class="mc-card"><h3>اتصال به پلتفرم‌ها</h3><p>ورود مستقیم به سرویس‌ها برای مدیریت دستی محتوا. انتشار خودکار نیازمند API رسمی، احراز هویت و مجوز جداگانه است و در این نسخه فعال نیست.</p><div class="mc-social"><a href="https://www.instagram.com/" target="_blank" rel="noopener">Instagram</a><a href="https://x.com/compose/post" target="_blank" rel="noopener">X / Twitter</a><a href="https://chatgpt.com/" target="_blank" rel="noopener">ChatGPT</a><a href="https://claude.ai/" target="_blank" rel="noopener">Claude</a></div></div><div class="mc-card"><h3>متن همراه انتشار</h3><label class="mc-field">کپشن<textarea id="mcCaption" placeholder="متن معرفی قطعه یا ویدئو..."></textarea></label><button class="mc-btn" id="mcCopyCaption">کپی کپشن</button><div class="mc-status" id="mcSocialStatus"></div><p class="mc-help">فایل را پس از خروجی گرفتن، در برنامه مقصد بارگذاری کن. اتصال حساب کاربری یا رمز عبور در این صفحه درخواست نمی‌شود.</p></div></div></div>`;
 const pager=$('#bookPager');main.insertBefore(page,pager||main.querySelector('footer'));
+const tvPane=$('[data-pane="tv"]',page);
+if(tvPane){
+const protectedContent=document.createElement('div');
+protectedContent.id='mcTvProtectedContent';
+while(tvPane.firstChild)protectedContent.appendChild(tvPane.firstChild);
+const gate=document.createElement('form');
+gate.id='mcTvPasswordGate';
+gate.innerHTML='<div class="mc-tv-lock"><div class="mc-tv-lock-mark">B</div><div class="eyebrow">BOKAN SATELLITE TV</div><h2>ورود به تلویزیون ماهواره‌ای</h2><p>برای مشاهده فهرست کانال‌ها، رمز ورود را وارد کن.</p><label class="mc-field">رمز عبور تلویزیون<input id="mcTvPassword" type="password" inputmode="numeric" autocomplete="current-password" maxlength="4" pattern="[0-9]{4}" placeholder="••••" required></label><button class="mc-btn" type="submit">ورود به تلویزیون</button><div class="mc-status" id="mcTvGateStatus" role="status"></div></div>';
+gate.style.cssText='min-height:55vh;display:grid;place-items:center;padding:24px;';
+protectedContent.hidden=true;
+tvPane.append(gate,protectedContent);
+gate.addEventListener('submit',e=>{
+e.preventDefault();
+const field=$('#mcTvPassword',gate),status=$('#mcTvGateStatus',gate);
+if(field.value==='2532'){
+gate.hidden=true;protectedContent.hidden=false;field.value='';
+}else{
+status.textContent='رمز عبور صحیح نیست.';
+field.value='';field.focus();
+}
+});
+}
+
 let current='site',files=[],recordStream=null,recorder=null,recordChunks=[],coverImg=null,reelImg=null,mediaAudioContext=null,mediaAudioSource=null,mediaAudioNodes=[];
 function showMedia(){current=$('.page.active')?.id?.replace('page-','')||'site';$$('.page').forEach(p=>p.classList.remove('active'));page.classList.add('active');nav.classList.add('active');if(pager)pager.classList.add('mc-hidden');window.scrollTo(0,0)}
 function hideMedia(){page.classList.remove('active');nav.classList.remove('active');if(pager)pager.classList.remove('mc-hidden');const target=$('#page-'+current)||$('#page-site');target.classList.add('active');$$('.nav').forEach(n=>n.classList.toggle('active',n.dataset.page===current));window.scrollTo(0,0)}
