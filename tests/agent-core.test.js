@@ -61,7 +61,7 @@ test('explicit music structure request remains a creative brief',()=>{
 });
 
 test('owner introduction is recognized with punctuation and a greeting prefix',()=>{
- for(const phrase of ['من رحمانی هستم، مالک تو','سلام، من رحمانی هستم مالک تو','من مالک این استودیو هستم','اینجانب رحمانی مدیر بوکان استودیو هستم']){
+ for(const phrase of ['من رحمانی هستم، مالک تو','سلام، من رحمانی هستم مالک تو','من مالک این استودیو هستم','اینجانب رحمانی مدیر بوکان استودیو هستم','من رحمانی هستم']){
   const r=core.understand(phrase);
   assert.equal(r.intent,'conversation',phrase);
   assert.match(r.reply,/مالک BOKAN STUDIO/);
