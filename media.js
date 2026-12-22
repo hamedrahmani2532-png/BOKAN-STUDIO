@@ -41,21 +41,115 @@ $('#mcCoverImage').onchange=e=>{const f=e.target.files[0];if(f){coverImg=new Ima
 function drawReel(){const c=$('#mcReelCanvas'),x=c.getContext('2d');x.fillStyle='#17130d';x.fillRect(0,0,c.width,c.height);if(reelImg){const s=Math.max(c.width/reelImg.width,c.height/reelImg.height);x.globalAlpha=.58;x.drawImage(reelImg,(c.width-reelImg.width*s)/2,(c.height-reelImg.height*s)/2,reelImg.width*s,reelImg.height*s);x.globalAlpha=1}const g=x.createLinearGradient(0,0,0,c.height);g.addColorStop(0,'#09080655');g.addColorStop(1,'#090806ee');x.fillStyle=g;x.fillRect(0,0,c.width,c.height);x.direction='rtl';x.textAlign='center';x.fillStyle='#f0d99d';x.font='bold 54px Vazirmatn,Tahoma,Arial,sans-serif';x.fillText($('#mcReelTitle').value||'BOKAN',360,820,640);x.fillStyle='#fff';x.font='28px Vazirmatn,Tahoma,Arial,sans-serif';x.fillText($('#mcReelSub').value||'',360,880,650);const subs=($('#mcReelSubtitle')?.value||'').split('\\n').filter(Boolean);if(subs.length){const fs=Number($('#mcSubtitleSize')?.value||34),lineH=fs*1.55,maxLines=4,shown=subs.slice(0,maxLines);x.fillStyle='#000b';x.fillRect(30,960,660,Math.max(90,shown.length*lineH+38));x.fillStyle='#fff';x.font='600 '+fs+'px Vazirmatn,Tahoma,Arial,sans-serif';shown.forEach((line,i)=>x.fillText(line,360,1000+i*lineH,610))}x.fillStyle='#d7b66d';x.font='22px Vazirmatn,Tahoma,Arial,sans-serif';x.fillText('BOKAN STUDIO',360,1200)}
 $('#mcReelImage').onchange=e=>{const f=e.target.files[0];if(f){reelImg=new Image();reelImg.onload=drawReel;reelImg.src=URL.createObjectURL(f)}};$('#mcReelTitle').oninput=drawReel;$('#mcReelSub').oninput=drawReel;$('#mcReelSubtitle').oninput=drawReel;$('#mcSubtitleSize').oninput=drawReel;$('#mcSrtExport').onclick=()=>{const lines=$('#mcReelSubtitle').value.split('\\n').filter(Boolean);const srt=lines.map((line,i)=>(i+1)+'\\n00:00:'+String(i*3).padStart(2,'0')+',000 --> 00:00:'+String(i*3+3).padStart(2,'0')+',000\\n'+line+'\\n').join('\\n');saveBlob(new Blob(['\\uFEFF'+srt],{type:'text/plain;charset=utf-8'}),'bokan-subtitles-fa.srt')};$('#mcReelPng').onclick=()=>$('#mcReelCanvas').toBlob(b=>saveBlob(b,'bokan-reel-frame.png'),'image/png');drawReel();
 $('#mcReelRender').onclick=async()=>{const c=$('#mcReelCanvas');if(!window.MediaRecorder||!c.captureStream){$('#mcReelStatus').textContent='ضبط ویدئو در این مرورگر پشتیبانی نمی‌شود.';return}const stream=c.captureStream(30);let audioCtx=null,source=null, audioStream=null;if($('#mcReelAudio').files[0]){try{audioCtx=new AudioContext();const el=new Audio();el.src=URL.createObjectURL($('#mcReelAudio').files[0]);el.loop=false;await el.play();source=audioCtx.createMediaElementSource(el);const dest=audioCtx.createMediaStreamDestination();source.connect(dest);dest.stream.getAudioTracks().forEach(t=>stream.addTrack(t));}catch(e){}}const mime=MediaRecorder.isTypeSupported('video/webm;codecs=vp9')?'video/webm;codecs=vp9':'video/webm';let mr;try{mr=new MediaRecorder(stream,{mimeType:mime})}catch(e){$('#mcReelStatus').textContent='ساخت ویدئو در این دستگاه در دسترس نیست.';return}const chunks=[];mr.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};mr.onstop=()=>{const blob=new Blob(chunks,{type:'video/webm'}),url=URL.createObjectURL(blob);$('#mcReelVideo').src=url;$('#mcReelVideo').classList.remove('mc-hidden');$('#mcReelDownload').href=url;$('#mcReelDownload').classList.remove('mc-hidden');stream.getTracks().forEach(t=>t.stop());audioCtx?.close();$('#mcReelStatus').textContent='ویدئوی WebM آماده دریافت است'};mr.start();$('#mcReelStatus').textContent='در حال رندر ۸ ثانیه...';let n=0;const timer=setInterval(()=>{n++;drawReel();if(n>=8){clearInterval(timer);mr.stop()}},1000)};
-const tvPlayer=$('#mcTvPlayer'),tvStatus=$('#mcTvStatus'),tvChannel=$('#mcTvChannel'),playlistStatus=$('#mcPlaylistStatus');let tvEntries=[{title:'آی‌فیلم فارسی · منبع ۱ Telewebion',group:'فارسی',url:'https://ncdn.telewebion.ir/ifilm/live/playlist.m3u8'},{title:'آی‌فیلم فارسی · منبع ۲ PressTV',group:'فارسی',url:'https://live.presstv.co.uk/hls/ifilmfa.m3u8'},{title:'ایران اینترنشنال · منبع ۱ FHD',group:'فارسی',url:'https://hlspackager.akamaized.net/live/DB/IRAN_INTERNATIONAL/HLS/IRAN_INTERNATIONAL.m3u8'},{title:'ایران اینترنشنال · منبع ۲ HD',group:'فارسی',url:'https://live.livetvstream.co.uk/LS-63503-4/index.m3u8'},{title:'GEM Food',group:'سرگرمی',url:'https://d2e40kvaojifd6.cloudfront.net/stream/gem_food/playlist.m3u8'},{title:'GEM Food 2',group:'سرگرمی',url:'https://ca-rt.onetv.app/gemfood/index-0.m3u8?token=onetv202'},{title:'یورتایم · منبع ۱',group:'فارسی',url:'https://live.yourtime.tv/hls/stream.m3u8'},{title:'یورتایم · منبع ۲',group:'فارسی',url:'https://hls.yourtime.live/hls/stream.m3u8'}],hlsInstance=null;
+const tvPlayer=$('#mcTvPlayer'),tvStatus=$('#mcTvStatus'),tvChannel=$('#mcTvChannel'),playlistStatus=$('#mcPlaylistStatus');
+const builtInTvEntries=[
+{title:'آی‌فیلم فارسی · منبع ۱ Telewebion',group:'فارسی',url:'https://ncdn.telewebion.ir/ifilm/live/playlist.m3u8'},
+{title:'آی‌فیلم فارسی · منبع ۲ PressTV',group:'فارسی',url:'https://live.presstv.co.uk/hls/ifilmfa.m3u8'},
+{title:'ایران اینترنشنال · منبع ۱ FHD',group:'فارسی',url:'https://hlspackager.akamaized.net/live/DB/IRAN_INTERNATIONAL/HLS/IRAN_INTERNATIONAL.m3u8'},
+{title:'ایران اینترنشنال · منبع ۲ HD',group:'فارسی',url:'https://live.livetvstream.co.uk/LS-63503-4/index.m3u8'},
+{title:'GEM Food',group:'سرگرمی',url:'https://d2e40kvaojifd6.cloudfront.net/stream/gem_food/playlist.m3u8'},
+{title:'GEM Food 2',group:'سرگرمی',url:'https://ca-rt.onetv.app/gemfood/index-0.m3u8?token=onetv202'},
+{title:'یورتایم · منبع ۱',group:'فارسی',url:'https://live.yourtime.tv/hls/stream.m3u8'},
+{title:'یورتایم · منبع ۲',group:'فارسی',url:'https://hls.yourtime.live/hls/stream.m3u8'}
+];
+let playlistTvEntries=[],tvEntries=[...builtInTvEntries],hlsInstance=null;
 function setTvStatus(msg){tvStatus.textContent=msg}
 function stopTv(){tvPlayer.pause();tvPlayer.removeAttribute('src');tvPlayer.load();if(hlsInstance){hlsInstance.destroy();hlsInstance=null}}
 function loadHlsLibrary(){return new Promise((resolve,reject)=>{if(window.Hls)return resolve();const script=document.createElement('script');script.src='https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js';script.onload=()=>window.Hls?resolve():reject(new Error('HLS library unavailable'));script.onerror=()=>reject(new Error('HLS library failed'));document.head.appendChild(script)})}
-async function connectTv(url){try{const u=new URL(url);if(!['http:','https:'].includes(u.protocol))throw new Error('protocol');stopTv();const isHls=/\\.m3u8(?:$|[?#])/i.test(u.href);if(isHls&&tvPlayer.canPlayType('application/vnd.apple.mpegurl')){tvPlayer.src=u.href;await tvPlayer.play();setTvStatus('درخواست پخش HLS به مرورگر ارسال شد.')}else if(isHls){await loadHlsLibrary();if(!window.Hls.isSupported())throw new Error('HLS unsupported');hlsInstance=new Hls({enableWorker:true,lowLatencyMode:true});hlsInstance.loadSource(u.href);hlsInstance.attachMedia(tvPlayer);hlsInstance.on(Hls.Events.MANIFEST_PARSED,()=>tvPlayer.play().then(()=>setTvStatus('پخش HLS آغاز شد.')).catch(()=>setTvStatus('استریم بارگذاری شد؛ برای شروع دکمه پخش را بزن.')));hlsInstance.on(Hls.Events.ERROR,(_,data)=>{if(data.fatal)setTvStatus('پخش متوقف شد: منبع، دسترسی CORS یا فرمت استریم را بررسی کن.')})}else{tvPlayer.src=u.href;await tvPlayer.play();setTvStatus('پخش مستقیم آغاز شد.')}}catch(e){setTvStatus('پخش انجام نشد. آدرس، اینترنت، مجوز منبع، CORS و سازگاری فرمت را بررسی کن.');}}
+async function connectTv(url){
+try{
+const u=new URL(url);
+if(!['http:','https:'].includes(u.protocol))throw new Error('protocol');
+stopTv();
+const isHls=/\.m3u8(?:$|[?#])/i.test(u.href);
+if(isHls&&tvPlayer.canPlayType('application/vnd.apple.mpegurl')){
+tvPlayer.src=u.href;
+await tvPlayer.play();
+setTvStatus('درخواست پخش HLS به مرورگر ارسال شد.');
+}else if(isHls){
+await loadHlsLibrary();
+if(!window.Hls.isSupported())throw new Error('HLS unsupported');
+hlsInstance=new window.Hls({enableWorker:true,lowLatencyMode:true});
+hlsInstance.loadSource(u.href);
+hlsInstance.attachMedia(tvPlayer);
+hlsInstance.on(window.Hls.Events.MANIFEST_PARSED,()=>tvPlayer.play().then(()=>setTvStatus('پخش HLS آغاز شد.')).catch(()=>setTvStatus('استریم آماده است؛ دکمه پخش ویدئو را بزن.')));
+hlsInstance.on(window.Hls.Events.ERROR,(_,data)=>{if(data.fatal)setTvStatus('پخش متوقف شد؛ منبع استریم یا دسترسی CORS را بررسی کن.')});
+}else{
+tvPlayer.src=u.href;
+await tvPlayer.play();
+setTvStatus('پخش مستقیم آغاز شد.');
+}
+}catch(e){setTvStatus('پخش انجام نشد؛ لینک، اینترنت، دسترسی منبع یا سازگاری فرمت را بررسی کن.')}
+}
 $('#mcTvConnect').onclick=()=>connectTv($('#mcReceiverUrl').value.trim());
 $('#mcTvDisconnect').onclick=()=>{stopTv();setTvStatus('پخش متوقف شد.')};
-function parsePlaylist(text,baseUrl){const rows=text.split(/\\r?\\n/),entries=[];let title='کانال',group='بدون دسته';for(const line of rows){const s=line.trim();if(s.startsWith('#EXTINF')){title=s.split(',').pop().trim()||'کانال';const g=s.match(/group-title="([^"]+)"/i);group=g?.[1]||'بدون دسته';const n=s.match(/tvg-name="([^"]+)"/i);if(n)title=n[1]}else if(s&&!s.startsWith('#')){try{const u=new URL(s,baseUrl||location.href);if(['http:','https:'].includes(u.protocol))entries.push({title,group,url:u.href})}catch(_){ }title='کانال';group='بدون دسته'}}return entries}
-function renderTvChannels(){const q=$('#mcTvSearch').value.trim().toLowerCase(),filtered=tvEntries.filter(x=>(x.title+' '+x.group).toLowerCase().includes(q));tvChannel.innerHTML=filtered.map((x,i)=>'<option value="'+tvEntries.indexOf(x)+'">'+x.title.replace(/[&<>"]/g,'')+' · '+x.group.replace(/[&<>"]/g,'')+'</option>').join('')||'<option value="">کانالی پیدا نشد</option>';playlistStatus.textContent=tvEntries.length+' کانال در فهرست؛ '+filtered.length+' نتیجه.'}
+function parsePlaylist(text,baseUrl){
+const rows=text.split(/\r?\n/),entries=[];
+let title='کانال',group='بدون دسته';
+for(const line of rows){
+const s=line.trim();
+if(s.startsWith('#EXTINF')){
+const comma=s.lastIndexOf(',');
+title=(comma>=0?s.slice(comma+1).trim():'')||'کانال';
+const g=s.match(/group-title="([^"]+)"/i);
+group=g?.[1]||'بدون دسته';
+const n=s.match(/tvg-name="([^"]+)"/i);
+if(n)title=n[1];
+}else if(s&&!s.startsWith('#')){
+try{
+const u=new URL(s,baseUrl||location.href);
+if(['http:','https:'].includes(u.protocol))entries.push({title,group,url:u.href});
+}catch(_){}
+title='کانال';group='بدون دسته';
+}
+}
+return entries;
+}
+function renderTvChannels(){
+const q=$('#mcTvSearch').value.trim().toLowerCase();
+const filtered=tvEntries.filter(x=>(x.title+' '+x.group).toLowerCase().includes(q));
+const previous=tvChannel.value;
+tvChannel.replaceChildren();
+if(!filtered.length){
+const empty=document.createElement('option');empty.value='';empty.textContent='کانالی پیدا نشد';tvChannel.appendChild(empty);
+}else{
+filtered.forEach(x=>{
+const option=document.createElement('option');
+option.value=String(tvEntries.indexOf(x));
+option.textContent=x.title+' · '+x.group;
+tvChannel.appendChild(option);
+});
+if(previous&&filtered.some(x=>String(tvEntries.indexOf(x))===previous))tvChannel.value=previous;
+}
+playlistStatus.textContent=tvEntries.length+' کانال در فهرست؛ '+filtered.length+' نتیجه.';
+}
+function setPlaylist(text,base){
+playlistTvEntries=parsePlaylist(text,base);
+const merged=new Map();
+[...builtInTvEntries,...playlistTvEntries].forEach(entry=>merged.set(entry.url,entry));
+tvEntries=[...merged.values()];
 renderTvChannels();
-function setPlaylist(text,base){tvEntries=parsePlaylist(text,base);renderTvChannels();if(!tvEntries.length)playlistStatus.textContent='کانال قابل پخشی پیدا نشد؛ قالب M3U و آدرس‌های داخل فایل را بررسی کن.'}
+playlistStatus.textContent=playlistTvEntries.length
+? '۸ کانال آماده + '+playlistTvEntries.length+' کانال واردشده؛ موارد تکراری یکی شده‌اند.'
+: 'در فایل M3U کانالی پیدا نشد؛ کانال‌های آماده همچنان در فهرست هستند.';
+}
+renderTvChannels();
 $('#mcTvPlaylist').onchange=async e=>{const f=e.target.files[0];if(!f)return;setPlaylist(await f.text(),null)};
-$('#mcTvLoadUrl').onclick=async()=>{const url=$('#mcTvPlaylistUrl').value.trim();try{const u=new URL(url);const res=await fetch(u.href);if(!res.ok)throw new Error('HTTP '+res.status);setPlaylist(await res.text(),u.href)}catch(e){playlistStatus.textContent='فهرست دریافت نشد؛ ممکن است سرور CORS را بسته باشد یا نشانی معتبر نباشد. فایل M3U را مستقیم بارگذاری کن.'}};
+$('#mcTvLoadUrl').onclick=async()=>{
+const url=$('#mcTvPlaylistUrl').value.trim();
+try{
+const u=new URL(url);
+const res=await fetch(u.href);
+if(!res.ok)throw new Error('HTTP '+res.status);
+setPlaylist(await res.text(),u.href);
+}catch(e){playlistStatus.textContent='فهرست اینترنتی دریافت نشد؛ احتمالاً سرور CORS را بسته است. فایل M3U را مستقیم از گوشی بارگذاری کن.'}
+};
 $('#mcTvSearch').oninput=renderTvChannels;
-$('#mcTvPlaySelected').onclick=()=>{const a=tvEntries[Number(tvChannel.value)];if(a){$('#mcReceiverUrl').value=a.url;connectTv(a.url)}else setTvStatus('ابتدا فهرست M3U را بارگذاری و یک کانال انتخاب کن.')};
+$('#mcTvPlaySelected').onclick=()=>{
+const a=tvEntries[Number(tvChannel.value)];
+if(a){$('#mcReceiverUrl').value=a.url;connectTv(a.url)}
+else setTvStatus('ابتدا یک کانال از فهرست انتخاب کن.');
+};
 
 $('#mcCopyCaption').onclick=async()=>{try{await navigator.clipboard.writeText($('#mcCaption').value);$('#mcSocialStatus').textContent='کپشن کپی شد'}catch(e){$('#mcSocialStatus').textContent='کپی خودکار در این مرورگر مجاز نیست.'}};
 })();
