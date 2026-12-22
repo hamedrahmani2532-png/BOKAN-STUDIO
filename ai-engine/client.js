@@ -163,7 +163,7 @@ $('mobileRecordClearBtn')?.addEventListener('click',()=>{
 
 const agentPersona=window.BokanPersona?.voicePersona||'تو دستیار حرفه‌ای BOKAN STUDIO هستی؛ دقیق، محترمانه و صادق درباره قابلیت‌ها.';
  let agentVoice=null,agentSpeechUnlocked=false,queuedAgentSpeech='';
- let agentTtsWorker=null,agentTtsReady=false,agentTtsLoading=false,agentTtsRequestId=0,agentTtsPendingText='',agentTtsSource=null,agentTtsAudioContext=null;
+ let agentTtsWorker=null,agentTtsReady=false,agentTtsLoading=false,agentTtsRequestId=0,agentTtsPendingText='',agentTtsSource=null,agentTtsAudioContext=null,agentTtsLoadTimer=null;
  function unlockAgentSpeech(){
   agentSpeechUnlocked=true;
   if(window.AudioContext||window.webkitAudioContext){
@@ -185,21 +185,27 @@ const agentPersona=window.BokanPersona?.voicePersona||'تو دستیار حرف�
   if(agentTtsSource){try{agentTtsSource.stop()}catch{}agentTtsSource=null}
   if('speechSynthesis' in window){try{window.speechSynthesis.cancel()}catch{}}
  }
- function playAgentTtsAudio(samples,sampleRate=24000){
+ async function playAgentTtsAudio(samples,sampleRate=24000){
+  const status=$('agentVoiceStatus');
   try{
    const C=window.AudioContext||window.webkitAudioContext;if(!C)throw Error('Web Audio در این مرورگر در دسترس نیست.');
-   agentTtsAudioContext=agentTtsAudioContext||new C();agentTtsAudioContext.resume().catch(()=>{});
+   if(agentTtsAudioContext?.state==='closed')agentTtsAudioContext=null;
+   agentTtsAudioContext=agentTtsAudioContext||new C();
+   if(agentTtsAudioContext.state!=='running')await agentTtsAudioContext.resume();
+   if(agentTtsAudioContext.state!=='running')throw Error('مرورگر اجازه شروع خروجی صوتی را نداده است؛ دوباره دکمه آزمایش صدا را لمس کن.');
    const data=samples instanceof Float32Array?samples:new Float32Array(samples);
    if(!data.length)throw Error('مدل صدای خالی تولید کرد.');
+   const volume=clamp(Number($('agentVoiceVolume')?.value??1),0,1);
+   if(volume<=0)throw Error('بلندی صدای دستیار روی صفر است.');
    const buffer=agentTtsAudioContext.createBuffer(1,data.length,sampleRate);buffer.copyToChannel(data,0);
    const source=agentTtsAudioContext.createBufferSource(),gain=agentTtsAudioContext.createGain();
-   source.buffer=buffer;gain.gain.value=clamp(Number($('agentVoiceVolume')?.value??1),0,1);
+   source.buffer=buffer;gain.gain.value=volume;
    source.connect(gain);gain.connect(agentTtsAudioContext.destination);
    stopAgentTtsPlayback();agentTtsSource=source;
-   source.onended=()=>{if(agentTtsSource===source){agentTtsSource=null;const status=$('agentVoiceStatus');if(status)status.textContent='پاسخ با موتور فارسی tiny-ava پخش شد.'}};
+   source.onended=()=>{if(agentTtsSource===source){agentTtsSource=null;if(status)status.textContent='پاسخ با موتور فارسی tiny-ava پخش شد.'}};
    source.start();
-   const status=$('agentVoiceStatus');if(status)status.textContent='صدای فارسی در حال پخش است · tiny-ava / '+(agentTtsCurrentVoice==='mana'?'مانا':'پریسا');
-  }catch(error){const status=$('agentVoiceStatus');if(status)status.textContent='خطای پخش موتور فارسی: '+error.message}
+   if(status)status.textContent='صدای فارسی در حال پخش است · tiny-ava / '+(agentTtsCurrentVoice==='mana'?'مانا':'پریسا');
+  }catch(error){if(status)status.textContent='خطای پخش موتور فارسی: '+(error?.message||String(error))}
  }
  let agentTtsCurrentVoice='mana';
  function sendTinyAvaText(text){
@@ -211,23 +217,56 @@ const agentPersona=window.BokanPersona?.voicePersona||'تو دستیار حرف�
   agentTtsWorker.postMessage({type:'speak',id,text,voice:agentTtsCurrentVoice,speed:rate,pitchShift:(pitch-1.05)*10*.058,pitchRange:1.05});
   const status=$('agentVoiceStatus');if(status)status.textContent='در حال ساخت گفتار فارسی با موتور مستقل tiny-ava…';
  }
+ function resetTinyAvaWorker(message){
+  if(agentTtsLoadTimer){clearTimeout(agentTtsLoadTimer);agentTtsLoadTimer=null}
+  const old=agentTtsWorker;agentTtsWorker=null;agentTtsReady=false;agentTtsLoading=false;
+  if(old){old.onmessage=null;old.onerror=null;old.onmessageerror=null;try{old.terminate()}catch{}}
+  const status=$('agentVoiceStatus');if(status&&message)status.textContent=message;
+ }
  function ensureTinyAvaWorker(){
-  if(agentTtsWorker||agentTtsLoading)return;
+  if(agentTtsReady||agentTtsLoading)return;
   if(!('Worker' in window)){const status=$('agentVoiceStatus');if(status)status.textContent='این مرورگر از Web Worker پشتیبانی نمی‌کند؛ موتور جدید قابل اجرا نیست.';return}
   agentTtsLoading=true;
   try{
-   agentTtsWorker=new Worker('./ai-engine/tts-worker.js');
-   agentTtsWorker.onmessage=event=>{
+   const worker=new Worker('./ai-engine/tts-worker.js');agentTtsWorker=worker;
+   worker.onmessage=event=>{
+    if(agentTtsWorker!==worker)return;
     const msg=event.data||{},status=$('agentVoiceStatus');
-    if(msg.type==='status'){if(status)status.textContent=msg.text||'در حال آماده‌سازی موتور فارسی…';return}
-    if(msg.type==='ready'){agentTtsReady=true;agentTtsLoading=false;if(status)status.textContent='موتور فارسی tiny-ava آماده است؛ مدل روی همین دستگاه نگهداری می‌شود.';if(agentTtsPendingText){const pending=agentTtsPendingText;agentTtsPendingText='';sendTinyAvaText(pending)}return}
+    if(msg.type==='status'){
+     if(status)status.textContent=msg.text||'در حال آماده‌سازی موتور فارسی…';
+     return;
+    }
+    if(msg.type==='ready'){
+     if(agentTtsLoadTimer){clearTimeout(agentTtsLoadTimer);agentTtsLoadTimer=null}
+     agentTtsReady=true;agentTtsLoading=false;
+     if(status)status.textContent='موتور فارسی tiny-ava آماده است؛ مدل روی همین دستگاه بارگیری شد.';
+     if(agentTtsPendingText){const pending=agentTtsPendingText;agentTtsPendingText='';sendTinyAvaText(pending)}
+     return;
+    }
     if(msg.type==='done'&&msg.id===agentTtsRequestId){playAgentTtsAudio(msg.audio,msg.sampleRate||24000);return}
-    if(msg.type==='error'){agentTtsLoading=false;if(status)status.textContent='موتور فارسی خطا داد: '+(msg.message||'خطای نامشخص');return}
+    if(msg.type==='error'){
+     const detail=msg.message||'خطای نامشخص';
+     if(!agentTtsReady){resetTinyAvaWorker('بارگیری موتور فارسی ناموفق بود: '+detail+' · دوباره «آزمایش صدای دستیار» را بزن.')}
+     else if(msg.id===agentTtsRequestId&&status)status.textContent='ساخت گفتار فارسی ناموفق بود: '+detail;
+     return;
+    }
    };
-   agentTtsWorker.onerror=event=>{agentTtsLoading=false;const status=$('agentVoiceStatus');if(status)status.textContent='بارگیری موتور گفتار ناموفق بود؛ اتصال به میزبان مدل را بررسی کن.'};
-   agentTtsWorker.postMessage({type:'load'});
-   const status=$('agentVoiceStatus');if(status)status.textContent='بار اول حدود 46 مگابایت مدل و اجزای پردازش دانلود می‌شود؛ بعد در حافظه مرورگر می‌ماند.';
-  }catch(error){agentTtsLoading=false;const status=$('agentVoiceStatus');if(status)status.textContent='ساخت موتور گفتار ناموفق بود: '+error.message}
+   worker.onerror=event=>{
+    if(agentTtsWorker!==worker)return;
+    resetTinyAvaWorker('خطای اجرای موتور فارسی: '+(event.message||'Worker متوقف شد')+' · برای تلاش دوباره، آزمایش صدا را بزن.');
+   };
+   worker.onmessageerror=()=>{
+    if(agentTtsWorker!==worker)return;
+    resetTinyAvaWorker('پاسخ موتور فارسی قابل خواندن نبود؛ Worker بازنشانی شد. دوباره آزمایش صدا را بزن.');
+   };
+   agentTtsLoadTimer=setTimeout(()=>{
+    if(agentTtsWorker===worker&&!agentTtsReady)resetTinyAvaWorker('بارگیری موتور بیش از ۱۸۰ ثانیه طول کشید؛ اتصال میزبان مدل را بررسی کن و دوباره آزمایش صدا را بزن.');
+   },180000);
+   worker.postMessage({type:'load'});
+   const status=$('agentVoiceStatus');if(status)status.textContent='در حال بارگیری موتور فارسی؛ فایل‌های مدل حدود ۴۶ مگابایت هستند. وضعیت بارگیری در همین‌جا نمایش داده می‌شود.';
+  }catch(error){
+   resetTinyAvaWorker('ساخت موتور گفتار ناموفق بود: '+(error?.message||String(error)));
+  }
  }
  function sayAgentText(message){
   const status=$('agentVoiceStatus');
@@ -261,8 +300,8 @@ const agentPersona=window.BokanPersona?.voicePersona||'تو دستیار حرف�
  if('speechSynthesis' in window){window.speechSynthesis.onvoiceschanged=refreshAgentVoiceStatus;window.setTimeout(refreshAgentVoiceStatus,400)}
 
  $('agentSpeechLang')?.addEventListener('change',()=>{refreshAgentVoiceStatus();if('speechSynthesis' in window)window.speechSynthesis.cancel()});
- $('agentVoiceEnabled')?.addEventListener('change',()=>{if($('agentVoiceEnabled').checked)unlockAgentSpeech();if(!$('agentVoiceEnabled').checked){stopAgentTtsPlayback();if(agentTtsWorker)agentTtsWorker.postMessage({type:'cancel',id:agentTtsRequestId});if($('agentVoiceStatus'))$('agentVoiceStatus').textContent='پاسخ صوتی خاموش شد.'}else{refreshAgentVoiceStatus();sayAgentText('سلام. صدای دستیار BOKAN فعال است.')}});
- $('agentVoiceTestBtn')?.addEventListener('click',()=>{unlockAgentSpeech();sayAgentText('سلام. این یک آزمایش صدای دستیار بوکان است. اگر این جمله را می‌شنوی، خروجی صوتی فعال است.')});
+ $('agentVoiceEnabled')?.addEventListener('change',()=>{if($('agentVoiceEnabled').checked)unlockAgentSpeech();if(!$('agentVoiceEnabled').checked){stopAgentTtsPlayback();if(agentTtsWorker)agentTtsWorker.postMessage({type:'cancel',id:agentTtsRequestId});if($('agentVoiceStatus'))$('agentVoiceStatus').textContent='پاسخ صوتی خاموش شد.'}else{refreshAgentVoiceStatus();if(String(selectedAgentLanguage()).startsWith('fa')){agentTtsPendingText='سلام. صدای دستیار BOKAN فعال است.';ensureTinyAvaWorker();if(agentTtsReady){const pending=agentTtsPendingText;agentTtsPendingText='';sendTinyAvaText(pending)}}else sayAgentText('سلام. صدای دستیار BOKAN فعال است.')}});
+ $('agentVoiceTestBtn')?.addEventListener('click',()=>{unlockAgentSpeech();if(String(selectedAgentLanguage()).startsWith('fa')){agentTtsPendingText='سلام. این یک آزمایش صدای دستیار بوکان است. اگر این جمله را می‌شنوی، خروجی صوتی فعال است.';ensureTinyAvaWorker();if(agentTtsReady){const pending=agentTtsPendingText;agentTtsPendingText='';sendTinyAvaText(pending)}}else sayAgentText('سلام. این یک آزمایش صدای دستیار بوکان است. اگر این جمله را می‌شنوی، خروجی صوتی فعال است.')});
  for(const [id,out] of [['agentVoiceRate','agentVoiceRateOut'],['agentVoicePitch','agentVoicePitchOut']])$(id)?.addEventListener('input',e=>{set(out,Number(e.target.value).toFixed(2))});
  $('agentVoiceVolume')?.addEventListener('input',e=>set('agentVoiceVolumeOut',Math.round(Number(e.target.value)*100)+'%'));
  function agentSay(message,kind='agent-system'){
