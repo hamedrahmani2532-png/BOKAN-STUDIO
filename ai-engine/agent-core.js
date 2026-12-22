@@ -51,7 +51,7 @@ function measureAudio(buffer){
 function classifyConversation(s){
  const clean=s.replace(/[،؛,:.!؟?]+/g,' ').replace(/\s+/g,' ').trim();
  const withoutGreeting=clean.replace(/^(?:سلام|درود)[\s،؛,:-]+/u,'').trim();
- const abilityQuestion=/(?:بلدی|می\\s*تونی|میتونی|می‌توانی|آیا\\s+می\\s*تونی|آیا\\s+می‌توانی)/u.test(clean)
+ const abilityQuestion=/(?:بلدی|می\s*تونی|میتونی|می‌توانی|آیا\s+می\s*تونی|آیا\s+می‌توانی)/u.test(clean)
   && /(?:آهنگ|موسیقی|ملودی|قطعه)/u.test(clean)
   && /(?:بسازی|بسازید|آهنگسازی)/u.test(clean);
  if(abilityQuestion)
@@ -76,7 +76,7 @@ function understand(raw,ctx={}){
  const conversationalReply=classifyConversation(s);
  if(conversationalReply)return {text:s,intent:'conversation',confidence:0.99,hasFile:!!ctx.hasFile,needsFile:false,reply:conversationalReply,bpm:null,reverb:null,styles:[],roles:[],mood:[],energy:'unspecified',vocal:'unspecified',conflicts:[],relationships:[],options:[],critique:[],plan:[],missing:[]};
  const rank=INTENTS.map(([id,terms,needsFile])=>({id,score:terms.reduce((n,t)=>n+(s.includes(norm(t))?1:0),0),needsFile:!!needsFile})).filter(x=>x.score).sort((a,b)=>b.score-a.score);
- const explicitMusicCommand=/(?:آهنگ|قطعه|ملودی|موسیقی)(?:\\s+\\S+){0,3}\\s+(?:بساز|بسازید|بسازش)/u.test(s);
+ const explicitMusicCommand=/(?:آهنگ|قطعه|ملودی|موسیقی)(?:\s+\S+){0,3}\s+(?:بساز|بسازید|بسازش)/u.test(s);
  if(explicitMusicCommand&&!rank.some(x=>x.id==='create_music'))rank.unshift({id:'create_music',score:1,needsFile:false});
  const intent=rank[0]||{id:(has(s,['ایده','ساختار','طرح موسیقی','پیشنهاد موسیقی','تنظیم موسیقی'])?'creative_brief':'conversation'),score:0,needsFile:false};
  if(intent.id==='conversation')return {text:s,intent:'conversation',confidence:0.42,hasFile:!!ctx.hasFile,needsFile:false,reply:'منظورت را کامل نگرفتم. درباره خود استودیو صحبت می‌کنی یا درخواست موسیقایی داری؟',bpm:null,reverb:null,styles:[],roles:[],mood:[],energy:'unspecified',vocal:'unspecified',conflicts:[],relationships:[],options:[],critique:[],plan:[],missing:[]};
