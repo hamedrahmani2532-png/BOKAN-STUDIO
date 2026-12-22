@@ -23,3 +23,8 @@ If WebGPU or a compatible model build is unavailable, the assistant keeps its ex
 - The model interprets the user's text; it does not directly listen to raw audio or analyze an uploaded audio waveform. Existing BOKAN DSP and analysis modules remain responsible for audio measurements.
 - WebGPU support, available GPU memory, browser cache quotas, and speech recognition language coverage vary by device/browser.
 - The model must be downloaded once; the initial download is substantial and should be done on Wi-Fi with adequate free storage.
+
+
+## Owner identity and conversational behavior
+
+The shared `ai-engine/persona.js` file defines Rahmani as the studio owner and the final decision authority. It is loaded before the deterministic conversation router and the optional local model, and is included in the service-worker cache. Clear greetings and owner introductions are answered immediately by the deterministic router. Unrecognized ordinary conversation is passed to the local model only when it is active; known deterministic audio commands are not intercepted by the model. Model-generated tool commands are accepted only when the user's original text explicitly asks for that action and the command belongs to the fixed allowlist.
