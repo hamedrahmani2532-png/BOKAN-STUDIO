@@ -43,8 +43,16 @@ if(tvPane){
  gate.innerHTML='<div class="mc-private-folder-head"><span class="mc-private-folder-icon">▣</span><div><b>دو کانال خصوصی</b><small>در انتهای فهرست کانال‌ها</small></div><span class="mc-private-lock">قفل‌شده</span></div><p class="mc-help">رمز اول نام دو کانال را به انتهای فهرست اضافه می‌کند. پس از انتخاب هرکدام، رمز دوم برای مجوز پخش درخواست می‌شود.</p><form id="mcPrivateStageOne" class="mc-private-form"><label>رمز مرحله اول<input id="mcPrivateCodeOne" type="password" inputmode="text" autocomplete="off" dir="ltr" placeholder="رمز اول" required></label><button class="mc-btn" type="submit">نمایش دو کانال در فهرست</button></form><form id="mcPrivateStageTwo" class="mc-private-form mc-hidden"><div id="mcPrivateSelected" class="mc-private-selected"></div><label>رمز مرحله دوم<input id="mcPrivateCodeTwo" type="password" inputmode="text" autocomplete="off" dir="ltr" placeholder="رمز دوم" required></label><button class="mc-btn" type="submit">تأیید و فعال‌سازی</button><button class="mc-btn secondary" id="mcPrivateBack" type="button">بازگشت</button></form><div id="mcPrivateError" class="mc-status" role="status" aria-live="polite"></div>';
  privateGateElement=gate;
  const playlistCard=$('#mcTvChannel')?.closest('.mc-card');
- if(playlistCard)playlistCard.appendChild(gate);
- else tvPane.appendChild(gate);
+ const playerCard=$('#mcTvPlayer')?.closest('.mc-card');
+ const tvGrid=playlistCard?.parentElement;
+ if(playlistCard&&playerCard&&tvGrid===playerCard.parentElement){
+  tvGrid.insertBefore(playlistCard,playerCard);
+  playlistCard.insertBefore(gate,playlistCard.firstChild);
+ }else if(playlistCard){
+  playlistCard.insertBefore(gate,playlistCard.firstChild);
+ }else{
+  tvPane.insertBefore(gate,tvPane.firstChild);
+ }
  $('#mcPrivateStageOne').addEventListener('submit',e=>{
   e.preventDefault();
   if($('#mcPrivateCodeOne').value==='2532RH'){
