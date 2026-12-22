@@ -11,7 +11,7 @@
   $('displayExit').addEventListener('click',minimize);
   $('displayPlay').addEventListener('click',()=>{const b=$('proPlayBtn');if(b)b.click();else state.textContent='پخش‌کننده حرفه‌ای در دسترس نیست';});
   $('displayStop').addEventListener('click',()=>{['proStopBtn','stopBtn','proStopSeqBtn'].forEach(id=>{const b=$(id);if(b)b.click();});state.textContent='متوقف شد';});
-  $('displayPower').addEventListener('click',()=>{['proStopBtn','stopBtn','proStopSeqBtn'].forEach(id=>{const b=$(id);if(b)b.click();});state.textContent='خروجی صدا خاموش شد';root.classList.add('display-off');});
+  $('displayPower').addEventListener('click',()=>{if(!root.classList.contains('display-off')){['proStopBtn','stopBtn','proStopSeqBtn'].forEach(id=>{const b=$(id);if(b)b.click();});root.classList.add('display-off');state.textContent='نمایشگر خاموش است';}else{root.classList.remove('display-off');state.textContent='نمایشگر روشن شد؛ برای پخش دکمه ▶ را بزن';}});
   $('displayPlay').addEventListener('click',()=>root.classList.remove('display-off'));
   root.querySelectorAll('[data-display-size]').forEach(b=>b.addEventListener('click',()=>{
     const size=b.dataset.displaySize;

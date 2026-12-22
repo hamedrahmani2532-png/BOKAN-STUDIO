@@ -377,7 +377,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 @media(max-width:700px){.pomegranate{opacity:.22}}
 /* Compact floating display: three sizes + minimize/exit + power */
 .bokan-display{position:fixed;z-index:60;right:16px;bottom:16px;direction:rtl;font-family:inherit;color:#f5f2ef}
-.display-pill{display:flex;align-items:center;gap:9px;border:1px solid #e52d46;border-radius:12px;padding:10px 14px;background:#111;box-shadow:0 10px 30px #000b;color:#fff;font:600 13px inherit;cursor:pointer}
+.display-pill{display:flex;align-items:center;gap:9px;border:1px solid #e52d46;border-radius:12px;padding:10px 14px;background:#111;box-shadow:0 10px 30px #000b;color:#fff;font-family:inherit;font-size:13px;font-weight:600;cursor:pointer}
 .display-live-dot{width:8px;height:8px;border-radius:50%;background:#e52d46;box-shadow:0 0 10px #e52d46}
 .display-pill-mark{color:#ff6579}
 .display-window{display:none;width:290px;margin-bottom:9px;padding:13px;border:1px solid #4a2229;border-radius:14px;background:linear-gradient(145deg,#171717,#090909);box-shadow:0 18px 50px #000c}
@@ -397,3 +397,6 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 .bokan-display.size-medium .display-window{width:320px}
 .bokan-display.size-large .display-window{width:min(420px,calc(100vw - 24px))}
 @media(max-width:700px){.bokan-display{right:8px;bottom:8px}.bokan-display.size-large .display-window{width:calc(100vw - 16px)}.display-pill{padding:9px 12px}}
+
+.bokan-display.display-off .display-live-dot{background:#777;box-shadow:none}
+.bokan-display.display-off .display-controls #displayPower{border-color:#777;background:#292929;color:#aaa}
