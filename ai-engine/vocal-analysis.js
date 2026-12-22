@@ -26,16 +26,17 @@ function estimatePitch(frame,sr,minHz=65,maxHz=1000){
  return {hz:sr/(bestLag+shift),confidence:best,rms};
 }
 function analyze(buffer){
- const sr=buffer.sampleRate,n=buffer.length,channels=buffer.numberOfChannels;
+ const sr=buffer.sampleRate,channels=buffer.numberOfChannels,sourceLength=Math.min(buffer.length,Math.floor(sr*60));
+ const factor=Math.max(1,Math.floor(sr/12000)),analysisSr=sr/factor,n=Math.floor(sourceLength/factor);
  const mono=new Float32Array(n);
- for(let c=0;c<channels;c++){const d=buffer.getChannelData(c);for(let i=0;i<n;i++)mono[i]+=d[i]/channels}
- const frameSize=Math.max(1024,Math.round(sr*.046)),hop=Math.max(256,Math.round(sr*.012));
+ for(let c=0;c<channels;c++){const d=buffer.getChannelData(c);for(let i=0;i<n;i++){let sum=0;for(let k=0;k<factor;k++)sum+=d[i*factor+k]||0;mono[i]+=sum/(factor*channels)}}
+ const frameSize=Math.max(512,Math.round(analysisSr*.046)),hop=Math.max(128,Math.round(analysisSr*.02));
  const frames=[];
  for(let start=0;start+frameSize<=n;start+=hop){
-  const f=estimatePitch(mono.subarray(start,start+frameSize),sr);
+  const f=estimatePitch(mono.subarray(start,start+frameSize),analysisSr);
   const hz=f.confidence>=.58?f.hz:0;
   const midi=hz?69+12*Math.log2(hz/440):null;
-  frames.push({time:(start+frameSize/2)/sr,hz,midi,confidence:f.confidence,rms:f.rms});
+  frames.push({time:(start+frameSize/2)/analysisSr,hz,midi,confidence:f.confidence,rms:f.rms});
  }
  const voiced=frames.filter(f=>f.hz>0);
  const segments=[];let current=null;
@@ -64,7 +65,7 @@ function analyze(buffer){
  const vibRate=median(vibrato.map(v=>v.rate)),vibDepth=median(vibrato.map(v=>v.depth));
  const confidence=median(voiced.map(f=>f.confidence));
  const voicedPct=frames.length?100*voiced.length/frames.length:0;
- return {duration:buffer.duration,sampleRate:sr,frameCount:frames.length,voicedPct,confidence,medianHz:median(hzValues),minHz:hzValues.length?Math.min(...hzValues):0,maxHz:hzValues.length?Math.max(...hzValues):0,medianMidi:median(midiValues),notes,vibratoWindows:vibrato.length,vibratoRate:vibRate||0,vibratoDepth:vibDepth||0,frames};
+ return {duration:Math.min(buffer.duration,60),truncated:buffer.duration>60,sampleRate:sr,analysisSampleRate:analysisSr,frameCount:frames.length,voicedPct,confidence,medianHz:median(hzValues),minHz:hzValues.length?Math.min(...hzValues):0,maxHz:hzValues.length?Math.max(...hzValues):0,medianMidi:median(midiValues),notes,vibratoWindows:vibrato.length,vibratoRate:vibRate||0,vibratoDepth:vibDepth||0,frames};
 }
 function fmt(t){return String(Math.floor(t/60)).padStart(2,'0')+':'+(t%60).toFixed(2).padStart(5,'0')}
 function run(){
@@ -76,7 +77,7 @@ function run(){
   try{
    const a=analyze(buffer),lines=[
     'گزارش تحلیل وکال خام — BOKAN Vocal Lab 01',
-    'مدت فایل: '+fmt(a.duration)+' | نرخ نمونه: '+a.sampleRate+' Hz',
+    'مدت تحلیل: '+fmt(a.duration)+(a.truncated?' (۶۰ ثانیه نخست فایل)':'')+' | نرخ نمونه اصلی: '+a.sampleRate+' Hz | نرخ تحلیل: '+Math.round(a.analysisSampleRate)+' Hz',
     'فریم‌های تحلیل: '+a.frameCount+' | فریم‌های صدادار: '+a.voicedPct.toFixed(1)+'%',
     'اطمینان میانه تشخیص تناوب: '+(a.confidence*100).toFixed(1)+'%',
     'فرکانس پایه میانه: '+(a.medianHz?a.medianHz.toFixed(1)+' Hz':'قابل تشخیص نیست'),
