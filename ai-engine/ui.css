@@ -39,3 +39,11 @@
 #bokanBrainStatus[data-state=loading]{color:#e8c77d}
 .bokan-speech-language{display:flex;align-items:center;gap:9px;color:#aaa;font-size:12px}
 .bokan-speech-language select{min-width:150px;padding:8px 10px;background:#111;color:#eee;border:1px solid #444;border-radius:9px}
+
+/* Explicit, truthful microphone states */
+#agentMicBtn{position:relative;transition:background .18s ease,border-color .18s ease,color .18s ease}
+#agentMicBtn:disabled{opacity:.48;filter:grayscale(1);cursor:not-allowed}
+#agentMicBtn:not(:disabled):not(.recording){background:#171717;border:1px solid #555;color:#eee}
+#agentMicBtn.recording{background:#a91430;border:1px solid #ff5363;color:#fff;box-shadow:0 0 0 3px #a9143033}
+#agentMicBtn.recording::before{content:"";display:inline-block;width:7px;height:7px;margin-inline-end:7px;border-radius:50%;background:#fff;vertical-align:middle;box-shadow:0 0 8px #fff}
+#agentVoiceTestBtn{min-height:36px;border:1px solid #8a3443;color:#ffdce1;background:#241116;border-radius:9px;padding:8px 12px}
