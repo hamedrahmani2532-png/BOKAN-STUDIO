@@ -5,7 +5,7 @@ const set=(id,value)=>{const e=$(id);if(e)e.textContent=value};
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const fmtTime=s=>{const m=Math.floor(s/60),r=(s%60).toFixed(1).padStart(4,'0');return String(m).padStart(2,'0')+':'+r};
 function audioContext(){const C=window.AudioContext||window.webkitAudioContext;if(!C)throw Error('مرورگر این گوشی از Web Audio پشتیبانی نمی‌کند.');return state.context||(state.context=new C())}
-function isVideoFile(file){return /^video\\//i.test(file.type)||/\\.(mp4|mov|m4v|webm|mkv|3gp|avi)$/i.test(file.name)}
+function isVideoFile(file){return /^video\//i.test(file.type)||/\.(mp4|mov|m4v|webm|mkv|3gp|avi)$/i.test(file.name)}
 function waitMedia(el,event){return new Promise((resolve,reject)=>{const ok=()=>{clean();resolve()};const fail=()=>{clean();reject(Error('خواندن فایل ویدیویی ناموفق بود.'))};const clean=()=>{el.removeEventListener(event,ok);el.removeEventListener('error',fail)};el.addEventListener(event,ok,{once:true});el.addEventListener('error',fail,{once:true})})}
 async function decodeVideoAudio(file){
  const ctx=audioContext();
