@@ -419,3 +419,10 @@ body{background:
  .engine-state{font-size:9px;max-width:125px;white-space:normal;text-align:center}
  .pomegranate{width:42px;height:42px;left:7px;bottom:76px;opacity:.32}
 }
+
+
+/* Always-visible entry to the BOKAN assistant */
+.agent-quick-open{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px;padding:0 13px;border:1px solid #d62a45;border-radius:9px;background:#a91430;color:#fff;font:inherit;font-size:12px;font-weight:800;white-space:nowrap;cursor:pointer;box-shadow:0 4px 16px #a9143033}
+.agent-quick-open:active{transform:translateY(1px)}
+.agent-quick-open:focus-visible{outline:2px solid #fff;outline-offset:3px}
+@media(max-width:600px){.agent-quick-open{min-height:32px;padding:0 9px;font-size:11px}.top-actions{gap:6px}}
