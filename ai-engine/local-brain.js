@@ -20,9 +20,11 @@ async function initialize(){
   const records=webllm.prebuiltAppConfig?.model_list||[];
   const candidates=records.filter(x=>String(x.model_id||'').startsWith(MODEL_PREFIX));
   if(!candidates.length)throw Error('نسخه سازگار Qwen3-1.7B در فهرست مدل‌های این موتور پیدا نشد.');
-  const supported=candidates.filter(x=>(x.required_features||[]).every(feature=>adapter.features?.has?.(feature)));
-  const selected=supported.find(x=>x.model_id.includes('q4f16_1'))||supported.find(x=>x.model_id.includes('q4f32_1'));
-  if(!selected)throw Error('شتاب‌دهنده گرافیکی این گوشی با نسخه‌های آماده Qwen3-1.7B سازگار نیست. مدل دانلود نشد.');
+  const hasF16=adapter.features?.has?.('shader-f16')||false;
+  const selected=hasF16
+   ? candidates.find(x=>x.model_id.includes('q4f16_1'))
+   : candidates.find(x=>x.model_id.includes('q4f32_1'));
+  if(!selected)throw Error('نسخه سازگار Qwen3-1.7B برای قابلیت‌های گرافیکی این گوشی پیدا نشد؛ مدل دانلود نشد.');
   state.model=selected.model_id;
   worker=new Worker('./ai-engine/assistant-worker.js',{type:'module',name:'bokan-local-brain'});
   const create=webllm.CreateWebWorkerMLCEngine;
