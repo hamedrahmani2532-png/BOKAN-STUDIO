@@ -176,7 +176,7 @@ const agentPersona=window.BokanPersona?.voicePersona||'تو دستیار حرف�
   const status=$('agentVoiceStatus');
   if(!$('agentVoiceEnabled')?.checked){if(status)status.textContent='پاسخ صوتی خاموش است؛ متن پاسخ نمایش داده می‌شود.';return}
   if(!('speechSynthesis' in window)||!window.SpeechSynthesisUtterance){if(status)status.textContent='این مرورگر موتور گفتار ندارد؛ پاسخ فقط متنی است.';return}
-  const text=String(message||'').replace(/[\\u{1F300}-\\u{1FAFF}]/gu,'').slice(0,700);
+  const text=String(message||'').slice(0,700);
   if(!text)return;
   const synth=window.speechSynthesis,lang=selectedAgentLanguage();
   const utter=new SpeechSynthesisUtterance(text);utter.lang=lang;
