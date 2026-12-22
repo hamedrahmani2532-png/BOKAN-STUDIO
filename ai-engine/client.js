@@ -205,7 +205,7 @@ async function agentRun(raw,options={}){
  if(!options.hideUser)agentSay(raw,'agent-user');
  const reasoning=window.BokanAgentCore?.understand(raw,{hasFile,buffer:state.buffer})||null;
  if(reasoning?.intent==='conversation'&&Number(reasoning.confidence||0)>=0.9){agentSay(reasoning.reply||window.BokanAgentCore.format(reasoning));return}
- if(!options.skipBrain&&reasoning?.intent==='conversation'&&Number(reasoning.confidence||0)<0.9&&window.BokanLocalBrain?.isReady()){
+ if(!options.skipBrain&&['conversation','explain'].includes(reasoning?.intent)&&Number(reasoning.confidence||0)<0.9&&window.BokanLocalBrain?.isReady()){
   try{
    const intent=await window.BokanLocalBrain.interpret(raw,{hasFile,fileName:state.file?.name||null,duration:state.buffer?.duration||null});
    if(intent.route==='command'){
@@ -250,6 +250,13 @@ async function agentRun(raw,options={}){
  if(/پخش|گوش بده|بشنو/.test(q)){if(!hasFile){agentSay('فایلی برای پخش وجود ندارد. ابتدا فایل صوتی انتخاب کن.','agent-warning');return}await audioContext().resume();preview(state.processed||state.buffer);agentSay(state.processed?'نسخه پردازش‌شده در حال پخش است.':'نسخه اصلی در حال پخش است.');return}
  if(/(?:خروجی|دانلود|ذخیره).*(?:wav|صدا|فایل)|wav/.test(q)){if(!hasFile){agentSay('ابتدا فایل صوتی انتخاب کن.','agent-warning');return}const b=state.processed||await render();download(wavBlob(b),'bokan-agent-master.wav');agentSay('فایل WAV ساخته شد و دانلود آن آغاز شد.');return}
  if(/(?:وضعیت|فایل فعلی|چه فایلی)/.test(q)){agentSay(hasFile?'فایل فعلی: '+state.file.name+'، مدت '+fmtTime(state.buffer.duration)+'، '+state.buffer.sampleRate+' هرتز، '+state.buffer.numberOfChannels+' کانال.':'هنوز فایلی انتخاب نشده است.');return}
+ if(reasoning?.intent==='explain'){
+  const fallback=/(چرا|جواب نمی|پاسخ نمی|لالا|ساکت)/u.test(q)
+   ?'حق با توست؛ باید به پیامت پاسخ بدهم. پیام را دریافت کردم، اما موتور گفت‌وگوی آزاد در این لحظه فعال نیست. فرمان‌های مشخص استودیو فعال‌اند؛ برای پاسخ‌گویی آزاد باید موتور مکالمه‌ای بارگذاری شود.'
+   :'سؤالت را دریافت کردم. برای پاسخ توضیحی آزاد، موتور مکالمه‌ای باید فعال باشد؛ در غیر این صورت فقط می‌توانم قابلیت‌های اجرایی مشخص استودیو را انجام بدهم.';
+  agentSay(fallback,'agent-system');
+  return;
+ }
  if(reasoning?.intent==='conversation'){
   const fallback=reasoning.reply||'پیامت را دریافت کردم. برای گفت‌وگوی آزاد باید موتور مکالمه‌ای را فعال کنی؛ اما می‌توانم فرمان‌های مشخص استودیو را همین حالا اجرا کنم.';
   agentSay(fallback,'agent-system');
