@@ -7,6 +7,7 @@ The primary BOKAN audio workflow runs directly inside a modern mobile browser us
 The on-device workspace currently provides:
 
 - Audio file selection and decoding supported by the browser.
+- Microphone recording through the browser MediaRecorder API, with local preview, download, and loading the recording into the analysis workspace. External recordings can also be imported through the Android file picker; direct system-audio loopback capture is not guaranteed by Android browsers.
 - Duration, sample rate, channel count, RMS and peak measurements.
 - Estimated tempo using an onset-envelope autocorrelation heuristic.
 - A rough ranking of dominant pitch classes using Goertzel spectral measurements.
