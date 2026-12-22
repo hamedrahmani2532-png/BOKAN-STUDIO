@@ -32,7 +32,8 @@ async function initialize(){
   engine=await create(worker,selected.model_id,{
    initProgressCallback:p=>{const pct=Number.isFinite(p?.progress)?Math.round(p.progress*100):null;status(pct===null?'در حال دریافت و آماده‌سازی مدل…':('بارگیری مغز هوشمند '+pct+'٪'),'loading')}
   });
-  ready=true;state.status='ready';const vram=Number.isFinite(selected.vram_required_MB)?' · حافظه گرافیکی تخمینی '+(selected.vram_required_MB/1024).toFixed(1)+' GB':'';\n  status('مغز هوشمند محلی فعال است · '+selected.model_id+vram,'ready');
+  ready=true;state.status='ready';const vram=Number.isFinite(selected.vram_required_MB)?' · حافظه گرافیکی تخمینی '+(selected.vram_required_MB/1024).toFixed(1)+' GB':'';
+  status('مغز هوشمند محلی فعال است · '+selected.model_id+vram,'ready');
   return true;
  })().catch(error=>{state.status='error';state.error=error;status('راه‌اندازی انجام نشد: '+(error?.message||String(error)),'error');if(worker){worker.terminate();worker=null}engine=null;ready=false;throw error}).finally(()=>{loading=null});
  return loading;
