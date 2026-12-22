@@ -205,7 +205,7 @@ async function agentRun(raw,options={}){
  if(!options.hideUser)agentSay(raw,'agent-user');
  const reasoning=window.BokanAgentCore?.understand(raw,{hasFile})||null;
  if(reasoning?.intent==='conversation'&&Number(reasoning.confidence||0)>=0.9){agentSay(reasoning.reply||window.BokanAgentCore.format(reasoning));return}
- if(!options.skipBrain&&window.BokanLocalBrain?.isReady()){
+ if(!options.skipBrain&&reasoning?.intent==='conversation'&&Number(reasoning.confidence||0)<0.9&&window.BokanLocalBrain?.isReady()){
   try{
    const intent=await window.BokanLocalBrain.interpret(raw,{hasFile,fileName:state.file?.name||null,duration:state.buffer?.duration||null});
    if(intent.route==='command'){
@@ -213,9 +213,9 @@ async function agentRun(raw,options={}){
      analyze:/(?:تحلیل|آنالیز|بررسی).{0,24}(?:فایل|صدا|موسیقی|وکال)|(?:فایل|صدا|موسیقی|وکال).{0,24}(?:تحلیل|آنالیز|بررسی)/u,
      effects:/(?:تحلیل|بررسی|شناخت).{0,20}افکت|افکت.?شناسی/u,
      phonetics:/آواشناسی|هجابندی|حرکت.?گذاری|اعراب.?گذاری|تلفظ/u,
-     open_composer:/(?:باز کن|برو|ورود).{0,20}(?:آهنگ.?ساز|ملودی|کمپوزر)|(?:آهنگ.?ساز|کمپوزر).{0,20}(?:باز کن|برو)/u,
-     open_projects:/(?:باز کن|برو|ورود).{0,20}پروژه|پروژه.{0,20}(?:باز کن|برو)/u,
-     open_library:/(?:باز کن|برو|ورود).{0,20}(?:کتابخانه|دانشنامه)|(?:کتابخانه|دانشنامه).{0,20}(?:باز کن|برو)/u,
+     open_composer:/(?:باز کن|برو|برم|وارد|ورود).{0,20}(?:آهنگ.?ساز|ملودی|کمپوزر)|(?:آهنگ.?ساز|کمپوزر).{0,20}(?:باز کن|برو|وارد)/u,
+     open_projects:/(?:باز کن|برو|برم|وارد|ورود).{0,20}پروژه|پروژه.{0,20}(?:باز کن|برو|وارد)/u,
+     open_library:/(?:باز کن|برو|برم|وارد|ورود).{0,20}(?:کتابخانه|دانشنامه)|(?:کتابخانه|دانشنامه).{0,20}(?:باز کن|برو|وارد)/u,
      choose_file:/(?:انتخاب|بارگذار).{0,20}فایل|فایل.{0,20}(?:انتخاب|بارگذار)/u,
      set_reverb:/ریورب|ریبرب/u,
      reset_fx:/بازنشانی|ریست.{0,12}افکت/u,
