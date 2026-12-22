@@ -20,25 +20,12 @@ page.innerHTML=`
 const pager=$('#bookPager');main.insertBefore(page,pager||main.querySelector('footer'));
 const tvPane=$('[data-pane="tv"]',page);
 if(tvPane){
-const protectedContent=document.createElement('div');
-protectedContent.id='mcTvProtectedContent';
-while(tvPane.firstChild)protectedContent.appendChild(tvPane.firstChild);
-const gate=document.createElement('form');
-gate.id='mcTvPasswordGate';
-gate.innerHTML='<div class="mc-tv-lock"><div class="mc-tv-lock-mark">B</div><div class="eyebrow">BOKAN SATELLITE TV</div><h2>ورود به تلویزیون ماهواره‌ای</h2><p>برای مشاهده فهرست کانال‌ها، رمز ورود را وارد کن.</p><label class="mc-field">رمز عبور تلویزیون<input id="mcTvPassword" type="password" inputmode="numeric" autocomplete="current-password" maxlength="4" pattern="[0-9]{4}" placeholder="••••" required></label><button class="mc-btn" type="submit">ورود به تلویزیون</button><div class="mc-status" id="mcTvGateStatus" role="status"></div></div>';
-gate.style.cssText='min-height:55vh;display:grid;place-items:center;padding:24px;';
-protectedContent.hidden=true;
-tvPane.append(gate,protectedContent);
-gate.addEventListener('submit',e=>{
-e.preventDefault();
-const field=$('#mcTvPassword',gate),status=$('#mcTvGateStatus',gate);
-if(field.value==='2532'){
-gate.hidden=true;protectedContent.hidden=false;field.value='';
-}else{
-status.textContent='رمز عبور صحیح نیست.';
-field.value='';field.focus();
-}
-});
+ const notice=document.createElement('p');
+ notice.className='mc-help';
+ notice.setAttribute('role','note');
+ notice.textContent='توجه امنیتی: این نسخه روی GitHub Pages به‌صورت عمومی اجرا می‌شود؛ قفلِ رمز عبورِ سمت مرورگر امنیت واقعی ایجاد نمی‌کند. برای محدودکردن دسترسی، باید احراز هویت در سرور انجام شود.';
+ const firstCard=tvPane.querySelector('.mc-card');
+ if(firstCard)firstCard.prepend(notice);
 }
 
 let current='site',files=[],recordStream=null,recorder=null,recordChunks=[],coverImg=null,reelImg=null,mediaAudioContext=null,mediaAudioSource=null,mediaAudioNodes=[];
@@ -71,7 +58,6 @@ const builtInTvEntries=[
 {title:'ایران اینترنشنال · منبع ۱ FHD',group:'فارسی',url:'https://hlspackager.akamaized.net/live/DB/IRAN_INTERNATIONAL/HLS/IRAN_INTERNATIONAL.m3u8'},
 {title:'ایران اینترنشنال · منبع ۲ HD',group:'فارسی',url:'https://live.livetvstream.co.uk/LS-63503-4/index.m3u8'},
 {title:'GEM Food',group:'سرگرمی',url:'https://d2e40kvaojifd6.cloudfront.net/stream/gem_food/playlist.m3u8'},
-{title:'GEM Food 2',group:'سرگرمی',url:'https://ca-rt.onetv.app/gemfood/index-0.m3u8?token=onetv202'},
 {title:'یورتایم · منبع ۱',group:'فارسی',url:'https://live.yourtime.tv/hls/stream.m3u8'},
 {title:'یورتایم · منبع ۲',group:'فارسی',url:'https://hls.yourtime.live/hls/stream.m3u8'}
 ];
