@@ -115,27 +115,29 @@ test('README shows current version', () => {
   assert.ok(read('README_FA.md').includes('https://hamedrahmani2532-png.github.io/BOKAN-STUDIO/'));
 });
 
-test('AI engine workspace is fully wired to its local backend assets', () => {
+test('AI workspace uses the on-device mobile audio engine without a desktop bridge', () => {
   const html = read('index.html');
   const app = read('app.js');
   const client = read('ai-engine/client.js');
   const server = read('ai-engine/server.py');
   const sw = read('sw.js');
-  for (const id of ['aiOverallStatus', 'aiApiBase', 'aiConnectBtn', 'aiPrompt', 'aiAskBtn', 'aiAudioFile', 'aiAnalyzeBtn', 'aiSeparateBtn', 'aiDenoiseBtn']) {
-    assert.ok(html.includes('id="' + id + '"'), 'missing AI control ' + id);
+  for (const id of ['aiOverallStatus', 'mobileAudioFile', 'mobileAnalyzeBtn', 'mobileProcessBtn', 'mobilePlayBtn', 'mobileExportBtn', 'mobileAnalysis', 'mobileStatus', 'fxHighpass', 'fxLowpass', 'fxEqGain', 'fxThreshold', 'fxReverb']) {
+    assert.ok(html.includes('id="' + id + '"'), 'missing mobile audio control ' + id);
   }
   assert.ok(app.includes("'composer','ai','library'"));
   assert.ok(html.includes('ai-engine/client.js'));
   assert.ok(html.includes('ai-engine/ui.css'));
   assert.ok(sw.includes('./ai-engine/client.js'));
   assert.ok(sw.includes('./ai-engine/ui.css'));
+  assert.ok(client.includes('AudioContext'));
+  assert.ok(client.includes('OfflineAudioContext'));
+  assert.ok(client.includes('bokan-mobile-master.wav'));
+  assert.ok(client.includes('createDynamicsCompressor'));
+  assert.ok(!client.includes('/api/assistant'));
+  assert.ok(!html.includes('id="aiApiBase"'));
   for (const route of ['/health', '/api/assistant', '/api/analyze', '/api/separate', '/api/denoise']) {
-    assert.ok(server.includes(route), 'missing backend route ' + route);
+    assert.ok(server.includes(route), 'legacy backend route missing ' + route);
   }
-  assert.ok(client.includes('/api/assistant'));
-  assert.ok(client.includes('/api/analyze'));
-  assert.ok(client.includes('/api/separate'));
-  assert.ok(client.includes('/api/denoise'));
 });
 
 test('local AI engine setup and launcher helpers are present', () => {
