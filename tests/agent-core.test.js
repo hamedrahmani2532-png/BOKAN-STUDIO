@@ -2,7 +2,7 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
 require('../ai-engine/agent-core.js');
-const core=global.window.BokanAgentCore;
+const core=globalThis.BokanAgentCore;
 
 test('agent identifies audio analysis and file prerequisites',()=>{
  const r=core.understand('فایل را تحلیل موسیقی کن',{hasFile:false});
