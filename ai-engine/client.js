@@ -198,6 +198,7 @@ async function agentRun(raw){
  const q=String(raw||'').trim().toLowerCase();if(!q)return;
  const hasFile=!!state.buffer;
  agentSay(q,'agent-user');
+ const reasoning=window.BokanAgentCore?.understand(raw,{hasFile})||null;
  if(/افکت.?شناسی|شناخت افکت|تحلیل افکت|چه افکت/.test(q)){if(!hasFile){agentSay('برای افکت‌شناسی ابتدا فایل صوتی انتخاب کن.','agent-warning');return}if(!$('effectsAnalyzeBtn')){agentSay('پنل افکت‌شناسی هنوز بارگذاری نشده است.','agent-warning');return}$('effectsAnalyzeBtn').click();agentSay('تحلیل افکت‌ها آغاز شد؛ نتیجه در کارت افکت‌شناسی نمایش داده می‌شود.');return}
  if(/آواشناسی|هجابندی|حرکت.?گذاری|تحلیل هجا/.test(q)){agentSay('متن را در کارت موتور آواشناسی وارد کن و گویش را مشخص کن؛ سپس تحلیل را اجرا کن.');$('phoneticsInput')?.focus();return}
  const pct=q.match(/(?:ریورب|ریبرب|اکو|افکت)[^۰-۹0-9]{0,20}([۰-۹0-9]{1,2})\s*(?:درصد|٪|%)/);
@@ -216,7 +217,8 @@ async function agentRun(raw){
  if(/پخش|گوش بده|بشنو/.test(q)){if(!hasFile){agentSay('فایلی برای پخش وجود ندارد. ابتدا فایل صوتی انتخاب کن.','agent-warning');return}await audioContext().resume();preview(state.processed||state.buffer);agentSay(state.processed?'نسخه پردازش‌شده در حال پخش است.':'نسخه اصلی در حال پخش است.');return}
  if(/(?:خروجی|دانلود|ذخیره).*(?:wav|صدا|فایل)|wav/.test(q)){if(!hasFile){agentSay('ابتدا فایل صوتی انتخاب کن.','agent-warning');return}const b=state.processed||await render();download(wavBlob(b),'bokan-agent-master.wav');agentSay('فایل WAV ساخته شد و دانلود آن آغاز شد.');return}
  if(/(?:وضعیت|فایل فعلی|چه فایلی)/.test(q)){agentSay(hasFile?'فایل فعلی: '+state.file.name+'، مدت '+fmtTime(state.buffer.duration)+'، '+state.buffer.sampleRate+' هرتز، '+state.buffer.numberOfChannels+' کانال.':'هنوز فایلی انتخاب نشده است.');return}
- agentSay('این فرمان را هنوز نمی‌شناسم. فعلاً می‌توانم تحلیل، تنظیم ریورب و EQ، رندر افکت‌ها، پخش، خروجی WAV و جابه‌جایی بین بخش‌ها را انجام دهم.','agent-warning');
+ if(reasoning){agentSay(window.BokanAgentCore.format(reasoning),'agent-system');return}
+ agentSay('این فرمان را هنوز نمی‌شناسم. لطفاً هدف را دقیق‌تر بیان کن.','agent-warning');
 }
 window.BokanMobileAgent={run:agentRun,getStatus:()=>({file:state.file?.name||null,duration:state.buffer?.duration||null,processed:!!state.processed}),persona:agentPersona};
 $('mobileAgentForm')?.addEventListener('submit',async e=>{e.preventDefault();const input=$('mobileAgentInput'),value=input?.value||'';if(!value.trim())return;input.value='';try{await agentRun(value)}catch(err){agentSay('اجرای فرمان با خطا روبه‌رو شد: '+err.message,'agent-warning')}});
