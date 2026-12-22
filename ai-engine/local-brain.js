@@ -21,16 +21,24 @@ async function initialize(){
   const candidates=records.filter(x=>String(x.model_id||'').startsWith(MODEL_PREFIX));
   if(!candidates.length)throw Error('نسخه سازگار Qwen3-1.7B در فهرست مدل‌های این موتور پیدا نشد.');
   const hasF16=adapter.features?.has?.('shader-f16')||false;
-  const selected=hasF16
-   ? candidates.find(x=>x.model_id.includes('q4f16_1'))
-   : candidates.find(x=>x.model_id.includes('q4f32_1'));
-  if(!selected)throw Error('نسخه سازگار Qwen3-1.7B برای قابلیت‌های گرافیکی این گوشی پیدا نشد؛ مدل دانلود نشد.');
+  const supportedFeatures=adapter.features;
+  const supportsBuild=x=>!Array.isArray(x.required_features)||x.required_features.every(feature=>supportedFeatures?.has?.(feature));
+  const selected=candidates.find(x=>x.model_id.includes(hasF16?'q4f16_1':'q4f32_1')&&supportsBuild(x));
+  if(!selected)throw Error('نسخه سازگار Qwen3-1.7B برای قابلیت‌های WebGPU این گوشی پیدا نشد؛ مدل دانلود نشد.');
   state.model=selected.model_id;
   worker=new Worker('./ai-engine/assistant-worker.js',{type:'module',name:'bokan-local-brain'});
   const create=webllm.CreateWebWorkerMLCEngine;
   if(typeof create!=='function')throw Error('رابط Worker در نسخه WebLLM بارگذاری‌شده موجود نیست.');
-  engine=await create(worker,selected.model_id,{
-   initProgressCallback:p=>{const pct=Number.isFinite(p?.progress)?Math.round(p.progress*100):null;status(pct===null?'در حال دریافت و آماده‌سازی مدل…':('بارگیری مغز هوشمند '+pct+'٪'),'loading')}
+  engine=await new Promise((resolve,reject)=>{
+   let settled=false;
+   const finish=(fn,value)=>{if(settled)return;settled=true;clearTimeout(timer);worker?.removeEventListener('error',onWorkerError);worker?.removeEventListener('messageerror',onWorkerError);fn(value)};
+   const onWorkerError=event=>finish(reject,Error(event?.message||'ارتباط با Worker مدل قطع شد.'));
+   const timer=setTimeout(()=>finish(reject,Error('بارگذاری مدل بیش از ۶۰ ثانیه بدون پاسخ ماند؛ اتصال، حافظه یا پشتیبانی WebGPU را بررسی کن.')),60000);
+   worker.addEventListener('error',onWorkerError);
+   worker.addEventListener('messageerror',onWorkerError);
+   Promise.resolve().then(()=>create(worker,selected.model_id,{
+    initProgressCallback:p=>{const pct=Number.isFinite(p?.progress)?Math.round(p.progress*100):null;status(pct===null?'در حال دریافت و آماده‌سازی مدل…':('بارگیری مغز هوشمند '+pct+'٪'),'loading')}
+   })).then(value=>finish(resolve,value),error=>finish(reject,error));
   });
   ready=true;state.status='ready';const vram=Number.isFinite(selected.vram_required_MB)?' · حافظه گرافیکی تخمینی '+(selected.vram_required_MB/1024).toFixed(1)+' GB':'';
   status('مغز هوشمند محلی فعال است · '+selected.model_id+vram,'ready');
