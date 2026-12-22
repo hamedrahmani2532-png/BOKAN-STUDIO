@@ -53,32 +53,35 @@ if(tvPane){
  }else{
   tvPane.insertBefore(gate,tvPane.firstChild);
  }
- $('#mcPrivateStageOne').addEventListener('submit',e=>{
+ $('#mcPrivateStageOne').addEventListener('submit',async e=>{
   e.preventDefault();
-  if($('#mcPrivateCodeOne').value==='2532RH'){
+  const pin=$('#mcPrivateCodeOne').value;
+  $('#mcPrivateCodeOne').value='';
+  try{
+   const response=await fetch('/api/private-tv/verify-first',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify({pin})});
+   const data=await response.json();
+   if(!response.ok)throw new Error(data.error||'رمز مرحله اول صحیح نیست.');
    privateNamesRevealed=true;
    $('#mcPrivateStageOne').classList.add('mc-hidden');
-   $('#mcPrivateCodeOne').value='';
    $('#mcPrivateError').textContent='دو کانال خصوصی به انتهای فهرست اضافه شدند.';
    renderTvChannels();
-  }else{
-   $('#mcPrivateCodeOne').value='';
-   $('#mcPrivateError').textContent='رمز مرحله اول صحیح نیست.';
-  }
+  }catch(error){$('#mcPrivateError').textContent=error.message||'ارتباط با سرور برقرار نشد.'}
  });
- $('#mcPrivateStageTwo').addEventListener('submit',e=>{
+ $('#mcPrivateStageTwo').addEventListener('submit',async e=>{
   e.preventDefault();
-  if($('#mcPrivateCodeTwo').value==='2533RH'&&selectedPrivateChannel){
+  const pin=$('#mcPrivateCodeTwo').value;
+  $('#mcPrivateCodeTwo').value='';
+  if(!selectedPrivateChannel){$('#mcPrivateError').textContent='ابتدا یک کانال خصوصی انتخاب کن.';return}
+  try{
+   const response=await fetch('/api/private-tv/verify-second',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify({pin,channelId:selectedPrivateChannel})});
+   const data=await response.json();
+   if(!response.ok)throw new Error(data.error||'رمز مرحله دوم صحیح نیست.');
    privateGateUnlocked=true;
    $('#mcPrivateStageTwo').classList.add('mc-hidden');
-   $('#mcPrivateCodeTwo').value='';
    const chosen=privateTvEntries.find(x=>x.privateId===selectedPrivateChannel);
    $('#mcPrivateSelected').textContent=(chosen?.title||'کانال خصوصی')+' باز شد.';
-   $('#mcPrivateError').textContent='هر دو رمز تأیید شدند؛ دسترسی این کانال باز است. برای پخش تصویر، نشانی استریم باید جداگانه ثبت شود.';
-  }else{
-   $('#mcPrivateCodeTwo').value='';
-   $('#mcPrivateError').textContent='رمز مرحله دوم صحیح نیست.';
-  }
+   $('#mcPrivateError').textContent='هر دو مرحله با سرور تأیید شدند؛ مجوز این نشست فعال است. برای پخش تصویر، نشانی استریم باید جداگانه ثبت شود.';
+  }catch(error){$('#mcPrivateError').textContent=error.message||'ارتباط با سرور برقرار نشد.'}
  });
  $('#mcPrivateBack').addEventListener('click',()=>{
   selectedPrivateChannel='';
@@ -93,7 +96,7 @@ function hideMedia(){if(privateGateUnlocked||privateNamesRevealed){resetPrivateG
 nav.addEventListener('click',showMedia);$('#mediaCenterOpen')?.addEventListener('click',showMedia);$('#mcBack').onclick=hideMedia;
 $$('.mc-size button',page).forEach(b=>b.onclick=()=>{$$('.mc-size button',page).forEach(x=>x.classList.toggle('active',x===b));page.dataset.size=b.dataset.size});
 $('#mcFullscreen').onclick=()=>{page.classList.toggle('fullscreen');$('#mcFullscreen').textContent=page.classList.contains('fullscreen')?'خروج از تمام‌صفحه':'نمایش تمام‌صفحه'};
-$('.mc-tab',page).forEach(b=>b.onclick=()=>{if(b.dataset.tab!=='tv'&&privateGateUnlocked)lockPrivateChannels();$('.mc-tab',page).forEach(x=>x.classList.toggle('active',x===b));$('.mc-pane',page).forEach(x=>x.classList.toggle('mc-hidden',x.dataset.pane!==b.dataset.tab))});
+$('.mc-tab',page).forEach(b=>b.onclick=()=>{if(b.dataset.tab!=='tv'&&(privateGateUnlocked||privateNamesRevealed)){resetPrivateGate();renderTvChannels();}$('.mc-tab',page).forEach(x=>x.classList.toggle('active',x===b));$('.mc-pane',page).forEach(x=>x.classList.toggle('mc-hidden',x.dataset.pane!==b.dataset.tab))});
 const list=$('#mcFileList'),preview=$('#mcPreview'),downloadBtn=$('#mcDownload');
 function renderFiles(){list.innerHTML=files.map((f,i)=>'<div class="mc-file"><span>'+f.name.replace(/[&<>"]/g,'')+' · '+(f.size/1048576).toFixed(2)+' MB</span><button class="mc-btn secondary" data-pick="'+i+'">پیش‌نمایش</button></div>').join('');$$('[data-pick]',list).forEach(b=>b.onclick=()=>selectFile(+b.dataset.pick))}
 function selectFile(i){const f=files[i];if(!f)return;const u=URL.createObjectURL(f);if(f.type.startsWith('image/'))preview.innerHTML='<img class="mc-preview" alt="پیش‌نمایش تصویر" src="'+u+'">';else if(f.type.startsWith('video/'))preview.innerHTML='<video class="mc-preview" controls src="'+u+'"></video>';else if(f.type.startsWith('audio/'))preview.innerHTML='<audio class="mc-preview" controls src="'+u+'"></audio>';else preview.textContent='نوع فایل برای پیش‌نمایش پشتیبانی نمی‌شود.';downloadBtn.disabled=false;downloadBtn.onclick=()=>saveBlob(f,f.name);if(f.type.startsWith('audio/')){const audio=$('audio',preview);$('#mcAudioStatus').textContent=audio?'فایل صوتی آماده پردازش است.':'پیش‌نمایش صوتی ساخته نشد.';}}
@@ -223,6 +226,7 @@ const visibleEntries=privateNamesRevealed?[...tvEntries,...privateTvEntries]:tvE
 const a=visibleEntries[Number(tvChannel.value)];
 if(!a){setTvStatus('ابتدا یک کانال از فهرست انتخاب کن.');return}
 if(a.privateId){
+ if(!privateNamesRevealed){setTvStatus('ابتدا مرحله اول را تأیید کن.');return}
  selectedPrivateChannel=a.privateId;
  privateGateUnlocked=false;
  $('#mcPrivateStageTwo').classList.remove('mc-hidden');
