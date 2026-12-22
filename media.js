@@ -19,22 +19,42 @@ page.innerHTML=`
 <div class="mc-pane mc-hidden" data-pane="social"><div class="mc-grid"><div class="mc-card"><h3>اتصال به پلتفرم‌ها</h3><p>ورود مستقیم به سرویس‌ها برای مدیریت دستی محتوا. انتشار خودکار نیازمند API رسمی، احراز هویت و مجوز جداگانه است و در این نسخه فعال نیست.</p><div class="mc-social"><a href="https://www.instagram.com/" target="_blank" rel="noopener">Instagram</a><a href="https://x.com/compose/post" target="_blank" rel="noopener">X / Twitter</a><a href="https://chatgpt.com/" target="_blank" rel="noopener">ChatGPT</a><a href="https://claude.ai/" target="_blank" rel="noopener">Claude</a></div></div><div class="mc-card"><h3>متن همراه انتشار</h3><label class="mc-field">کپشن<textarea id="mcCaption" placeholder="متن معرفی قطعه یا ویدئو..."></textarea></label><button class="mc-btn" id="mcCopyCaption">کپی کپشن</button><div class="mc-status" id="mcSocialStatus"></div><p class="mc-help">فایل را پس از خروجی گرفتن، در برنامه مقصد بارگذاری کن. اتصال حساب کاربری یا رمز عبور در این صفحه درخواست نمی‌شود.</p></div></div></div>`;
 const pager=$('#bookPager');main.insertBefore(page,pager||main.querySelector('footer'));
 const tvPane=$('[data-pane="tv"]',page);
+let privateGateUnlocked=false;
+let privateChannelContent=null;
+function lockPrivateChannels(){
+ privateGateUnlocked=false;
+ if(privateChannelContent)privateChannelContent.classList.add('mc-hidden');
+ const gate=$('#mcPrivateGate',page);
+ if(gate){gate.classList.remove('mc-hidden');gate.dataset.stage='1';$('#mcPrivateStageOne',gate)?.classList.remove('mc-hidden');$('#mcPrivateStageTwo',gate)?.classList.add('mc-hidden');$('#mcPrivateCodeOne',gate).value='';$('#mcPrivateCodeTwo',gate).value='';$('#mcPrivateError',gate).textContent='';}
+}
 if(tvPane){
  const notice=document.createElement('p');
  notice.className='mc-help';
  notice.setAttribute('role','note');
- notice.textContent='توجه امنیتی: این نسخه روی GitHub Pages به‌صورت عمومی اجرا می‌شود؛ قفلِ رمز عبورِ سمت مرورگر امنیت واقعی ایجاد نمی‌کند. برای محدودکردن دسترسی، باید احراز هویت در سرور انجام شود.';
- const firstCard=tvPane.querySelector('.mc-card');
+ notice.textContent='قفل دو مرحله‌ای این صفحه فقط یک مانع نمایشی در مرورگر است؛ چون سایت روی GitHub Pages عمومی است، رمزها در کد قابل استخراج‌اند و این روش حفاظت واقعی از لینک‌ها یا پخش ایجاد نمی‌کند.';
+ privateChannelContent=document.createElement('div');
+ privateChannelContent.id='mcPrivateChannelContent';
+ privateChannelContent.className='mc-hidden';
+ while(tvPane.firstChild)privateChannelContent.appendChild(tvPane.firstChild);
+ const gate=document.createElement('section');
+ gate.className='mc-private-folder';
+ gate.id='mcPrivateGate';
+ gate.dataset.stage='1';
+ gate.innerHTML='<div class="mc-private-folder-head"><span class="mc-private-folder-icon">▣</span><div><b>کانال خصوصی</b><small>ورود دو مرحله‌ای</small></div><span class="mc-private-lock">قفل‌شده</span></div><p class="mc-help">برای مشاهده فهرست کانال‌ها، هر دو مرحله ورود را کامل کن.</p><form id="mcPrivateStageOne" class="mc-private-form"><label>رمز مرحله اول<input id="mcPrivateCodeOne" type="password" inputmode="text" autocomplete="off" dir="ltr" placeholder="رمز اول" required></label><button class="mc-btn" type="submit">تأیید مرحله اول</button></form><form id="mcPrivateStageTwo" class="mc-private-form mc-hidden"><label>رمز مرحله دوم<input id="mcPrivateCodeTwo" type="password" inputmode="text" autocomplete="off" dir="ltr" placeholder="رمز دوم" required></label><button class="mc-btn" type="submit">تأیید و ورود</button></form><div id="mcPrivateError" class="mc-status" role="status" aria-live="polite"></div>';
+ tvPane.append(gate,privateChannelContent);
+ const firstCard=privateChannelContent.querySelector('.mc-card');
  if(firstCard)firstCard.prepend(notice);
+ $('#mcPrivateStageOne').addEventListener('submit',e=>{e.preventDefault();if($('#mcPrivateCodeOne').value==='2532RH'){$('#mcPrivateStageOne').classList.add('mc-hidden');$('#mcPrivateStageTwo').classList.remove('mc-hidden');$('#mcPrivateCodeTwo').focus();$('#mcPrivateError').textContent='مرحله اول تأیید شد؛ رمز دوم را وارد کن.'}else{$('#mcPrivateCodeOne').value='';$('#mcPrivateError').textContent='رمز مرحله اول صحیح نیست.'}});
+ $('#mcPrivateStageTwo').addEventListener('submit',e=>{e.preventDefault();if($('#mcPrivateCodeTwo').value==='2533RH'){privateGateUnlocked=true;privateChannelContent.classList.remove('mc-hidden');gate.classList.add('mc-hidden');$('#mcPrivateCodeTwo').value='';$('#mcPrivateError').textContent=''}else{$('#mcPrivateCodeTwo').value='';$('#mcPrivateError').textContent='رمز مرحله دوم صحیح نیست.'}});
 }
 
 let current='site',files=[],recordStream=null,recorder=null,recordChunks=[],coverImg=null,reelImg=null,mediaAudioContext=null,mediaAudioSource=null,mediaAudioNodes=[];
 function showMedia(){current=$('.page.active')?.id?.replace('page-','')||'site';$$('.page').forEach(p=>p.classList.remove('active'));page.classList.add('active');nav.classList.add('active');if(pager)pager.classList.add('mc-hidden');window.scrollTo(0,0)}
-function hideMedia(){page.classList.remove('active');nav.classList.remove('active');if(pager)pager.classList.remove('mc-hidden');const target=$('#page-'+current)||$('#page-site');target.classList.add('active');$$('.nav').forEach(n=>n.classList.toggle('active',n.dataset.page===current));window.scrollTo(0,0)}
+function hideMedia(){if(privateGateUnlocked)lockPrivateChannels();page.classList.remove('active');nav.classList.remove('active');if(pager)pager.classList.remove('mc-hidden');const target=$('#page-'+current)||$('#page-site');target.classList.add('active');$$('.nav').forEach(n=>n.classList.toggle('active',n.dataset.page===current));window.scrollTo(0,0)}
 nav.addEventListener('click',showMedia);$('#mediaCenterOpen')?.addEventListener('click',showMedia);$('#mcBack').onclick=hideMedia;
 $$('.mc-size button',page).forEach(b=>b.onclick=()=>{$$('.mc-size button',page).forEach(x=>x.classList.toggle('active',x===b));page.dataset.size=b.dataset.size});
 $('#mcFullscreen').onclick=()=>{page.classList.toggle('fullscreen');$('#mcFullscreen').textContent=page.classList.contains('fullscreen')?'خروج از تمام‌صفحه':'نمایش تمام‌صفحه'};
-$$('.mc-tab',page).forEach(b=>b.onclick=()=>{$$('.mc-tab',page).forEach(x=>x.classList.toggle('active',x===b));$$('.mc-pane',page).forEach(x=>x.classList.toggle('mc-hidden',x.dataset.pane!==b.dataset.tab))});
+$('.mc-tab',page).forEach(b=>b.onclick=()=>{if(b.dataset.tab!=='tv'&&privateGateUnlocked)lockPrivateChannels();$('.mc-tab',page).forEach(x=>x.classList.toggle('active',x===b));$('.mc-pane',page).forEach(x=>x.classList.toggle('mc-hidden',x.dataset.pane!==b.dataset.tab))});
 const list=$('#mcFileList'),preview=$('#mcPreview'),downloadBtn=$('#mcDownload');
 function renderFiles(){list.innerHTML=files.map((f,i)=>'<div class="mc-file"><span>'+f.name.replace(/[&<>"]/g,'')+' · '+(f.size/1048576).toFixed(2)+' MB</span><button class="mc-btn secondary" data-pick="'+i+'">پیش‌نمایش</button></div>').join('');$$('[data-pick]',list).forEach(b=>b.onclick=()=>selectFile(+b.dataset.pick))}
 function selectFile(i){const f=files[i];if(!f)return;const u=URL.createObjectURL(f);if(f.type.startsWith('image/'))preview.innerHTML='<img class="mc-preview" alt="پیش‌نمایش تصویر" src="'+u+'">';else if(f.type.startsWith('video/'))preview.innerHTML='<video class="mc-preview" controls src="'+u+'"></video>';else if(f.type.startsWith('audio/'))preview.innerHTML='<audio class="mc-preview" controls src="'+u+'"></audio>';else preview.textContent='نوع فایل برای پیش‌نمایش پشتیبانی نمی‌شود.';downloadBtn.disabled=false;downloadBtn.onclick=()=>saveBlob(f,f.name);if(f.type.startsWith('audio/')){const audio=$('audio',preview);$('#mcAudioStatus').textContent=audio?'فایل صوتی آماده پردازش است.':'پیش‌نمایش صوتی ساخته نشد.';}}
