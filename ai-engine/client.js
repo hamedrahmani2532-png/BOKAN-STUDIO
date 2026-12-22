@@ -5,7 +5,33 @@ const set=(id,value)=>{const e=$(id);if(e)e.textContent=value};
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const fmtTime=s=>{const m=Math.floor(s/60),r=(s%60).toFixed(1).padStart(4,'0');return String(m).padStart(2,'0')+':'+r};
 function audioContext(){const C=window.AudioContext||window.webkitAudioContext;if(!C)throw Error('مرورگر این گوشی از Web Audio پشتیبانی نمی‌کند.');return state.context||(state.context=new C())}
-function decode(file){return file.arrayBuffer().then(data=>audioContext().decodeAudioData(data))}
+function isVideoFile(file){return /^video\\//i.test(file.type)||/\\.(mp4|mov|m4v|webm|mkv|3gp|avi)$/i.test(file.name)}
+function waitMedia(el,event){return new Promise((resolve,reject)=>{const ok=()=>{clean();resolve()};const fail=()=>{clean();reject(Error('خواندن فایل ویدیویی ناموفق بود.'))};const clean=()=>{el.removeEventListener(event,ok);el.removeEventListener('error',fail)};el.addEventListener(event,ok,{once:true});el.addEventListener('error',fail,{once:true})})}
+async function decodeVideoAudio(file){
+ const ctx=audioContext();
+ if(!window.MediaRecorder||!ctx.createMediaStreamDestination)throw Error('استخراج صدای ویدیو در این مرورگر پشتیبانی نمی‌شود؛ فایل صوتی را جداگانه انتخاب کن.');
+ const url=URL.createObjectURL(file),video=document.createElement('video');
+ video.preload='auto';video.playsInline=true;video.muted=false;video.src=url;
+ try{
+  await waitMedia(video,'loadedmetadata');
+  if(!Number.isFinite(video.duration)||video.duration<=0)throw Error('مدت ویدیو قابل تشخیص نیست.');
+  const source=ctx.createMediaElementSource(video),dest=ctx.createMediaStreamDestination();
+  source.connect(dest);
+  if(!dest.stream.getAudioTracks().length)throw Error('این ویدیو ترک صوتی ندارد.');
+  const mime=['audio/webm;codecs=opus','audio/webm','audio/ogg;codecs=opus'].find(t=>MediaRecorder.isTypeSupported(t));
+  const recorder=new MediaRecorder(dest.stream,mime?{mimeType:mime}:undefined),chunks=[];
+  const stopped=new Promise((resolve,reject)=>{recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};recorder.onerror=()=>reject(Error('ضبط صدای ویدیو ناموفق بود.'));recorder.onstop=resolve});
+  recorder.start(250);
+  const ended=new Promise((resolve,reject)=>{video.onended=resolve;video.onerror=()=>reject(Error('پخش ویدیو ناموفق بود.'));video.ontimeupdate=()=>{if(video.currentTime>=Math.min(video.duration,60)){video.pause();if(recorder.state!=='inactive')recorder.stop();resolve()}}});
+  await video.play();await ended;
+  if(recorder.state!=='inactive')recorder.stop();
+  await stopped;
+  const blob=new Blob(chunks,{type:recorder.mimeType||'audio/webm'});
+  if(!blob.size)throw Error('صدایی از ویدیو دریافت نشد.');
+  return await ctx.decodeAudioData(await blob.arrayBuffer());
+ }finally{video.pause();video.removeAttribute('src');video.load();URL.revokeObjectURL(url)}
+}
+function decode(file){return isVideoFile(file)?decodeVideoAudio(file):file.arrayBuffer().then(data=>audioContext().decodeAudioData(data))}
 function samplesMono(buffer,maxSeconds=90){const n=Math.min(buffer.length,Math.floor(buffer.sampleRate*maxSeconds));const out=new Float32Array(n);for(let c=0;c<buffer.numberOfChannels;c++){const x=buffer.getChannelData(c);for(let i=0;i<n;i++)out[i]+=x[i]/buffer.numberOfChannels}return out}
 function bpmEstimate(x,sr){
  const hop=Math.max(1,Math.floor(sr/100)),env=[];
@@ -73,7 +99,7 @@ function wavBlob(buffer){
 }
 function download(blob,name){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),3000)}
 function preview(buffer){const ctx=audioContext(),src=ctx.createBufferSource();src.buffer=buffer;src.connect(ctx.destination);src.start()}
-$('mobileAudioFile')?.addEventListener('change',async e=>{const f=e.target.files?.[0];if(!f)return;try{state.file=f;state.buffer=await decode(f);state.processed=null;set('mobileFileName',f.name+' · '+fmtTime(state.buffer.duration));set('mobileStatus','فایل در حافظه گوشی بارگذاری شد');set('mobileAnalysis','برای مشاهده شاخص‌ها، دکمه تحلیل را بزن.');$('mobileAnalyzeBtn').disabled=false;$('mobileProcessBtn').disabled=false;$('mobilePlayBtn').disabled=false}catch(err){set('mobileStatus','خطا: '+err.message)}});
+$('mobileAudioFile')?.addEventListener('change',async e=>{const f=e.target.files?.[0];if(!f)return;try{set('mobileStatus',isVideoFile(f)?'در حال استخراج صدای ویدیو روی گوشی...':'در حال خواندن فایل صوتی...');state.file=f;state.buffer=await decode(f);state.processed=null;set('mobileFileName',f.name+' · '+fmtTime(state.buffer.duration)+(isVideoFile(f)?' · صدای استخراج‌شده':' · صوت'));set('mobileStatus',isVideoFile(f)?'صدای ویدیو استخراج شد؛ آماده تحلیل و پردازش':'فایل صوتی در حافظه موقت مرورگر بارگذاری شد');set('mobileAnalysis','برای مشاهده شاخص‌ها، دکمه تحلیل را بزن.');$('mobileAnalyzeBtn').disabled=false;$('mobileProcessBtn').disabled=false;$('mobilePlayBtn').disabled=false}catch(err){state.file=null;state.buffer=null;set('mobileStatus','خطا: '+err.message)}finally{e.target.value=''}});
 $('mobileAnalyzeBtn')?.addEventListener('click',()=>analyze().catch(e=>set('mobileStatus',e.message)));
 $('mobileProcessBtn')?.addEventListener('click',()=>render().catch(e=>set('mobileStatus',e.message)));
 $('mobilePlayBtn')?.addEventListener('click',async()=>{try{await audioContext().resume();preview(state.processed||state.buffer)}catch(e){set('mobileStatus',e.message)}});
