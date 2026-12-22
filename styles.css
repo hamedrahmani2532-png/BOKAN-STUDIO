@@ -400,3 +400,22 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 
 .bokan-display.display-off .display-live-dot{background:#777;box-shadow:none}
 .bokan-display.display-off .display-controls #displayPower{border-color:#777;background:#292929;color:#aaa}
+
+
+/* V2.2 audit fixes: readable seasonal layer and no horizontal overflow */
+html,body{max-width:100%;overflow-x:clip}
+body{background:
+ radial-gradient(850px 460px at 85% -8%,rgba(190,30,55,.12),transparent 62%),
+ radial-gradient(700px 420px at 0% 6%,rgba(255,255,255,.035),transparent 62%),
+ #080808;background-attachment:fixed}
+.topbar::after{display:none}
+.engine-state{white-space:nowrap;flex:0 0 auto;line-height:1.2;font-size:10px}
+#snowCanvas{z-index:1;opacity:.24}
+.main{position:relative;z-index:2;min-width:0}
+.pomegranate{z-index:3;left:10px;bottom:76px;width:54px;height:54px;opacity:.45}
+@media(max-width:700px){
+ .topbar{gap:8px}
+ .top-actions{gap:8px;min-width:0}
+ .engine-state{font-size:9px;max-width:125px;white-space:normal;text-align:center}
+ .pomegranate{width:42px;height:42px;left:7px;bottom:76px;opacity:.32}
+}
