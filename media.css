@@ -44,3 +44,10 @@
 .mc-private-form label{display:grid;gap:6px;flex:1;min-width:190px;color:var(--muted);font-size:11px}
 .mc-private-form input{direction:ltr;text-align:left;letter-spacing:2px}
 @media(max-width:520px){.mc-private-form{align-items:stretch;flex-direction:column}.mc-private-form .mc-btn{width:100%}}
+
+
+.mc-private-channel-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:14px}
+.mc-private-channel{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:16px;border:1px solid #783333;border-radius:12px;background:#211615;color:#f3e8e8;font:600 12px Vazirmatn,Tahoma,sans-serif;cursor:pointer;text-align:right}
+.mc-private-channel span{color:#e16a6a;font-size:10px;white-space:nowrap}
+.mc-private-selected{width:100%;padding:10px 12px;border:1px solid #783333;border-radius:9px;color:#f0b2b2;font-size:11px}
+@media(max-width:520px){.mc-private-channel-list{grid-template-columns:1fr}}
