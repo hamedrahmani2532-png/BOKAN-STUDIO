@@ -381,7 +381,7 @@ $('mobileAgentForm')?.addEventListener('submit',async e=>{e.preventDefault();unl
 document.querySelectorAll('[data-agent-command]').forEach(button=>button.addEventListener('click',async()=>{unlockAgentSpeech();try{await agentRun(button.dataset.agentCommand)}catch(err){agentSay('خطا: '+err.message,'agent-warning')}}));
 
 
-let agentRecognition=null,agentListening=false,agentStopRequested=false,agentFatalSpeechError='',agentRestartTimer=null,agentRestartAttempts=0,agentSpeechFinalized=false;
+let agentRecognition=null,agentListening=false,agentStopRequested=false,agentFatalSpeechError='',agentRestartTimer=null,agentStopFinalizeTimer=null,agentRestartAttempts=0,agentSpeechFinalized=false;
 const agentTranscript=window.BokanSpeechInputCore?.createTranscriptBuffer?.();
 function speechErrorMessage(code){
  const messages={
