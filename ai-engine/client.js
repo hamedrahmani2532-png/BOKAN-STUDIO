@@ -304,15 +304,48 @@ const agentPersona=window.BokanPersona?.voicePersona||'تو دستیار حرف�
  $('agentVoiceTestBtn')?.addEventListener('click',()=>{unlockAgentSpeech();if(String(selectedAgentLanguage()).startsWith('fa')){agentTtsPendingText='سلام. این یک آزمایش صدای دستیار بوکان است. اگر این جمله را می‌شنوی، خروجی صوتی فعال است.';ensureTinyAvaWorker();if(agentTtsReady){const pending=agentTtsPendingText;agentTtsPendingText='';sendTinyAvaText(pending)}}else sayAgentText('سلام. این یک آزمایش صدای دستیار بوکان است. اگر این جمله را می‌شنوی، خروجی صوتی فعال است.')});
  for(const [id,out] of [['agentVoiceRate','agentVoiceRateOut'],['agentVoicePitch','agentVoicePitchOut']])$(id)?.addEventListener('input',e=>{set(out,Number(e.target.value).toFixed(2))});
  $('agentVoiceVolume')?.addEventListener('input',e=>set('agentVoiceVolumeOut',Math.round(Number(e.target.value)*100)+'%'));
+ let agentBusy=false,agentLastAssistantTexts=[];
+ function normalizeAgentText(value){
+  return String(value||'').normalize('NFKC').replace(/[يى]/g,'ی').replace(/ك/g,'ک').replace(/\s+/g,' ').trim().toLowerCase();
+ }
+ function isEchoOfAssistant(raw){
+  const n=normalizeAgentText(raw);if(!n||n.length<8)return false;
+  return agentLastAssistantTexts.some(prev=>{
+   if(!prev)return false;
+   if(n===prev)return true;
+   if(n.includes(prev)&&prev.length>=12)return true;
+   if(prev.includes(n)&&n.length>=12)return true;
+   return false;
+  });
+ }
  function agentSay(message,kind='agent-system'){
- const log=$('mobileAgentLog');if(!log)return;
- const item=document.createElement('div');item.className='agent-message '+kind;item.textContent=message;log.appendChild(item);log.scrollTop=log.scrollHeight;if(kind!=='agent-user'&&kind!=='agent-warning')sayAgentText(message);
-}
+  const log=$('mobileAgentLog');if(!log)return;
+  const text=String(message??'');
+  const item=document.createElement('div');item.className='agent-message '+kind;item.textContent=text;log.appendChild(item);log.scrollTop=log.scrollHeight;
+  if(kind!=='agent-user'&&kind!=='agent-warning'){
+   const norm=normalizeAgentText(text);
+   if(norm){agentLastAssistantTexts.push(norm);if(agentLastAssistantTexts.length>8)agentLastAssistantTexts.shift()}
+   // Prevent speech-recognition feedback while assistant is speaking
+   if(agentListening){try{agentStopRequested=true;agentRecognition?.stop?.()}catch{}}
+   sayAgentText(text);
+  }
+ }
 function persianNumber(text){const map={'۰':'0','۱':'1','۲':'2','۳':'3','۴':'4','۵':'5','۶':'6','۷':'7','۸':'8','۹':'9','٫':'.','،':'.'};return Number(String(text).replace(/[۰-۹٫،]/g,c=>map[c]||c))}
 async function agentRun(raw,options={}){
- const q=String(raw||'').trim().toLowerCase();if(!q)return;
+ const original=String(raw??'');
+ const q=original.trim().toLowerCase();
+ if(!q)return;
+ if(agentBusy&&!options.force){return}
+ // Ignore speech/TTS echo of the assistant's own recent replies
+ if(!options.hideUser&&!options.skipBrain&&isEchoOfAssistant(original)){
+  const status=$('agentVoiceStatus');
+  if(status)status.textContent='پژواک صدای دستیار نادیده گرفته شد؛ دوباره پیامت را بفرست.';
+  return;
+ }
+ agentBusy=true;
  const hasFile=!!state.buffer;
- if(!options.hideUser)agentSay(raw,'agent-user');
+ try{
+ if(!options.hideUser)agentSay(original,'agent-user');
  const route=window.BokanAgentCore?.route(raw,{hasFile,buffer:state.buffer})||{route:'ambiguous',invokeModel:true};
  const reasoning=window.BokanAgentCore?.understand(raw,{hasFile,buffer:state.buffer})||null;
  if(route.route==='chat'&&route.reply&&!route.invokeModel){agentSay(route.reply);return}
@@ -375,9 +408,21 @@ async function agentRun(raw,options={}){
  }
  if(reasoning){agentSay(window.BokanAgentCore.format(reasoning),'agent-system');return}
  agentSay('پیامت دریافت شد، اما هنوز مسیر مناسبی برای پاسخ به آن پیدا نکردم. لطفاً درخواستت را کمی روشن‌تر بنویس.','agent-warning');
+ }finally{agentBusy=false}
 }
 window.BokanMobileAgent={run:agentRun,getStatus:()=>({file:state.file?.name||null,duration:state.buffer?.duration||null,processed:!!state.processed}),persona:agentPersona};
-$('mobileAgentForm')?.addEventListener('submit',async e=>{e.preventDefault();unlockAgentSpeech();const input=$('mobileAgentInput'),value=input?.value||'';if(!value.trim())return;input.value='';try{await agentRun(value)}catch(err){agentSay('اجرای فرمان با خطا روبه‌رو شد: '+err.message,'agent-warning')}});
+$('mobileAgentForm')?.addEventListener('submit',async e=>{
+ e.preventDefault();
+ e.stopPropagation();
+ unlockAgentSpeech();
+ const input=$('mobileAgentInput');
+ const value=(input?.value||'').trim();
+ if(!value)return;
+ if(agentBusy){agentSay('در حال پاسخ به پیام قبلی هستم؛ کمی صبر کن.','agent-warning');return}
+ // Keep value until user bubble is shown; clear after successful enqueue
+ if(input)input.value='';
+ try{await agentRun(value)}catch(err){agentSay('اجرای فرمان با خطا روبه‌رو شد: '+(err?.message||String(err)),'agent-warning')}
+});
 document.querySelectorAll('[data-agent-command]').forEach(button=>button.addEventListener('click',async()=>{unlockAgentSpeech();try{await agentRun(button.dataset.agentCommand)}catch(err){agentSay('خطا: '+err.message,'agent-warning')}}));
 
 
@@ -444,15 +489,17 @@ function updateAgentSpeechButton(listening){
 async function submitAgentTranscript(){
  if(agentSpeechFinalized)return;
  agentSpeechFinalized=true;
- const transcript=agentTranscript?.finish?.()||'';
+ const transcript=String(agentTranscript?.finish?.()||'').trim();
  agentListening=false;agentStopRequested=false;agentFatalSpeechError='';agentRestartAttempts=0;
  if(agentRestartTimer){clearTimeout(agentRestartTimer);agentRestartTimer=null}
+ if(agentStopFinalizeTimer){clearTimeout(agentStopFinalizeTimer);agentStopFinalizeTimer=null}
  updateAgentSpeechButton(false);
  const input=$('mobileAgentInput'),status=$('agentVoiceStatus');
- if(!transcript){if(status)status.textContent='گفتار قابل تبدیل به متن نبود؛ دوباره تلاش کن.';return}
+ if(!transcript||transcript.length<2){if(status)status.textContent='گفتار قابل تبدیل به متن نبود؛ دوباره تلاش کن.';return}
+ if(isEchoOfAssistant(transcript)){if(status)status.textContent='پژواک صدای دستیار تشخیص داده شد و ارسال نشد.';if(input){input.value='';input.dispatchEvent(new Event('input',{bubbles:true}))}return}
  if(input){input.value=transcript;input.dispatchEvent(new Event('input',{bubbles:true}))}
  if(status)status.textContent='متن نهایی آماده شد؛ یک‌بار به دستیار ارسال می‌شود…';
- try{await agentRun(transcript)}catch(error){agentSay('اجرای فرمان صوتی ناموفق بود: '+error.message,'agent-warning')}
+ try{await agentRun(transcript)}catch(error){agentSay('اجرای فرمان صوتی ناموفق بود: '+(error?.message||String(error)),'agent-warning')}
 }
 function setupAgentSpeechInput(){
  const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
