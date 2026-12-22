@@ -24,6 +24,15 @@ assert.equal(directCommand.intent, 'create_music');
 const plainGreeting = core.understand('سلام');
 assert.equal(plainGreeting.intent, 'conversation');
 
+const audioCheck = core.route('سلام صدا میاد');
+assert.equal(audioCheck.route, 'chat');
+assert.equal(audioCheck.invokeModel, false);
+assert.match(audioCheck.reply, /آزمایش صدای دستیار/);
+
+const ownerIntro = core.understand('من رحمانی هستم شناختی');
+assert.equal(ownerIntro.intent, 'conversation');
+assert.match(ownerIntro.reply, /رحمانی/);
+
 console.log('PASS: mixed greeting + ability question routes to conversation');
 console.log('PASS: explicit music creation command routes to create_music');
 console.log('PASS: plain greeting routes to conversation');
