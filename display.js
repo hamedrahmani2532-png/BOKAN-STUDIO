@@ -1,0 +1,26 @@
+(function(){
+  'use strict';
+  const root=document.getElementById('bokanDisplay');
+  if(!root)return;
+  const $=id=>document.getElementById(id);
+  const state=$('displayState');
+  const restore=()=>{root.classList.remove('is-minimized');$('displayRestore').setAttribute('aria-expanded','true');};
+  const minimize=()=>{root.classList.add('is-minimized');$('displayRestore').setAttribute('aria-expanded','false');};
+  $('displayRestore').addEventListener('click',restore);
+  $('displayMinimize').addEventListener('click',minimize);
+  $('displayExit').addEventListener('click',minimize);
+  $('displayPlay').addEventListener('click',()=>{const b=$('proPlayBtn');if(b)b.click();else state.textContent='پخش‌کننده حرفه‌ای در دسترس نیست';});
+  $('displayStop').addEventListener('click',()=>{['proStopBtn','stopBtn','proStopSeqBtn'].forEach(id=>{const b=$(id);if(b)b.click();});state.textContent='متوقف شد';});
+  $('displayPower').addEventListener('click',()=>{['proStopBtn','stopBtn','proStopSeqBtn'].forEach(id=>{const b=$(id);if(b)b.click();});state.textContent='خروجی صدا خاموش شد';root.classList.add('display-off');});
+  $('displayPlay').addEventListener('click',()=>root.classList.remove('display-off'));
+  root.querySelectorAll('[data-display-size]').forEach(b=>b.addEventListener('click',()=>{
+    const size=b.dataset.displaySize;
+    root.classList.remove('size-small','size-medium','size-large');root.classList.add('size-'+size);
+    root.querySelectorAll('[data-display-size]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));
+  }));
+  const play=$('proPlayBtn');
+  if(play&&window.MutationObserver){new MutationObserver(()=>{state.textContent=play.textContent.trim()==='Ⅱ'?'در حال پخش':'آماده پخش';}).observe(play,{childList:true,characterData:true,subtree:true});}
+  const audioStatus=$('audioStatus');
+  if(audioStatus&&window.MutationObserver){new MutationObserver(()=>{if(audioStatus.textContent.trim())state.textContent=audioStatus.textContent.trim();}).observe(audioStatus,{childList:true,characterData:true,subtree:true});}
+  root.classList.add('size-small');
+})();
