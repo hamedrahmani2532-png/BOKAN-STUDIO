@@ -48,8 +48,29 @@ function measureAudio(buffer){
  const result={duration:Math.round(duration*10)/10,sampleRate:sr,channels,rmsDb:20*Math.log10(Math.max(rmsValue,1e-8)),peakDb:20*Math.log10(Math.max(peak,1e-8)),crestDb:20*Math.log10(Math.max(peak,1e-8)/Math.max(rmsValue,1e-8)),dynamicRangeDb:Math.round((pct(.9)-pct(.1))*10)/10,clippedPercent:Math.round(clip/Math.max(1,count)*10000)/100,centroidHz:Math.round(frames.reduce((a,x)=>a+x.centroid,0)/frames.length),flatness:Math.round(frames.reduce((a,x)=>a+x.flatness,0)/frames.length*1000)/1000,zeroCrossing:Math.round(frames.reduce((a,x)=>a+x.zcr,0)/frames.length*1000)/1000,lowShare:Math.round(band.low/total*100),midShare:Math.round(band.mid/total*100),highShare:Math.round(band.high/total*100),stereoCorrelation:channels>1?Math.round(stereoCross/Math.sqrt(Math.max(1e-12,leftEnergy*rightEnergy))*100)/100:null};
  result.flags=[];if(result.clippedPercent>.1)result.flags.push('نشانه‌ای از کلیپینگ دیده شد؛ قله‌ها را بررسی کن.');if(result.crestDb>18)result.flags.push('ضریب قله به میانگین زیاد است؛ دینامیک گذرا برجسته است.');if(result.dynamicRangeDb<4)result.flags.push('دامنه تغییر سطح محدود است؛ احتمال فشردگی زیاد وجود دارد، اما اثبات کمپرسور نیست.');if(result.flatness>.35)result.flags.push('طیف نسبتاً نویزی/پهن‌باند است؛ این شاخص به‌تنهایی نوع ساز یا افکت را مشخص نمی‌کند.');return result;
 }
+function classifyConversation(s){
+ const clean=s.replace(/[،؛,:.!؟?]+/g,' ').replace(/\s+/g,' ').trim();
+ const withoutGreeting=clean.replace(/^(?:سلام|درود)[\s،؛,:-]+/u,'').trim();
+ if(/^(?:سلام|درود|صبح بخیر|عصر بخیر|شب بخیر|خسته نباشی|خسته نباشید|الو|hey|hello|hi)$/iu.test(clean))
+  return 'سلام. خوش آمدی؛ آماده‌ام کمکت کنم. بگو چه کاری انجام بدهم.';
+ if(/^(?:ممنون|متشکرم|سپاس|مرسی|دمت گرم|دستت درد نکنه)$/u.test(clean))
+  return 'خواهش می‌کنم. اگر کار دیگری داری، بگو تا انجامش بدهیم.';
+ const ownerClaim=/(?:مالک|صاحب|مدیر)\s+(?:من|تو|این\s+استودیو|استودیو|بوکان(?:\s+استودیو)?)/u.test(withoutGreeting)
+  || /^(?:من|اینجانب)\s+(?:مالک|صاحب|مدیر)\s+(?:این\s+)?(?:استودیو|بوکان)(?:\s+استودیو)?$/u.test(withoutGreeting)
+  || /^(?:من|اینجانب)\s+[\p{L}‌]{2,30}(?:\s+[\p{L}‌]{2,30}){0,2}\s+(?:هستم|ام)\s+(?:مالک|صاحب|مدیر)\s+(?:تو|این\s+استودیو|استودیو|بوکان(?:\s+استودیو)?)$/u.test(withoutGreeting);
+ const knownOwnerIntro=/^(?:من|اینجانب)\s+رحمانی(?:\s+(?:هستم|ام))?$/u.test(withoutGreeting);
+ const ordinaryIntro=/^(?:من|اینجانب)\s+[\p{L}‌]{2,30}(?:\s+[\p{L}‌]{2,30}){0,2}\s+(?:هستم|ام)$/u.test(withoutGreeting);
+ if(ownerClaim||knownOwnerIntro)
+  return 'متوجه شدم؛ شما رحمانی، مالک BOKAN STUDIO هستید. خوش آمدید. چه کاری در استودیو انجام بدهم؟';
+ if(ordinaryIntro)
+  return 'خوشوقتم. معرفی‌ات را دریافت کردم؛ بگو چه کمکی از دستم برمی‌آید.';
+ return null;
+}
 function understand(raw,ctx={}){
- const s=norm(raw),rank=INTENTS.map(([id,terms,needsFile])=>({id,score:terms.reduce((n,t)=>n+(s.includes(norm(t))?1:0),0),needsFile:!!needsFile})).filter(x=>x.score).sort((a,b)=>b.score-a.score);
+ const s=norm(raw);
+ const conversationalReply=classifyConversation(s);
+ if(conversationalReply)return {text:s,intent:'conversation',confidence:0.99,hasFile:!!ctx.hasFile,needsFile:false,reply:conversationalReply,bpm:null,reverb:null,styles:[],roles:[],mood:[],energy:'unspecified',vocal:'unspecified',conflicts:[],relationships:[],options:[],critique:[],plan:[],missing:[]};
+ const rank=INTENTS.map(([id,terms,needsFile])=>({id,score:terms.reduce((n,t)=>n+(s.includes(norm(t))?1:0),0),needsFile:!!needsFile})).filter(x=>x.score).sort((a,b)=>b.score-a.score);
  const intent=rank[0]||{id:'creative_brief',score:0,needsFile:false};
  const styles=detect(s,STYLES),roles=detect(s,ROLES),mood=[];
  if(has(s,['غمگین','اندوهگین','حزین']))mood.push('melancholic');
