@@ -56,11 +56,5 @@ $('#mcTvLoadUrl').onclick=async()=>{const url=$('#mcTvPlaylistUrl').value.trim()
 $('#mcTvSearch').oninput=renderTvChannels;
 $('#mcTvPlaySelected').onclick=()=>{const a=tvEntries[Number(tvChannel.value)];if(a){$('#mcReceiverUrl').value=a.url;connectTv(a.url)}else setTvStatus('ابتدا فهرست M3U را بارگذاری و یک کانال انتخاب کن.')};
 
-function connectTv(url){try{const u=new URL(url);if(!['http:','https:'].includes(u.protocol))throw new Error('protocol');tvPlayer.pause();tvPlayer.removeAttribute('src');tvPlayer.load();tvPlayer.src=u.href;tvPlayer.load();tvPlayer.play().then(()=>tvStatus.textContent='درخواست پخش ارسال شد؛ در صورت مجاز بودن استریم، تصویر نمایش داده می‌شود.').catch(()=>tvStatus.textContent='آدرس ثبت شد؛ برای پخش، مجوز شبکه، فرمت سازگار و دسترسی مرورگر لازم است.');}catch(e){tvStatus.textContent='نشانی معتبر HTTP یا HTTPS وارد کن.'}}
-$('#mcTvConnect').onclick=()=>connectTv($('#mcReceiverUrl').value.trim());
-$('#mcTvDisconnect').onclick=()=>{tvPlayer.pause();tvPlayer.removeAttribute('src');tvPlayer.load();tvStatus.textContent='پخش قطع شد.'};
-$('#mcTvPlaylist').onchange=async e=>{const f=e.target.files[0];if(!f)return;const t=await f.text(),rows=t.split(/\r?\n/);const entries=[];let title='کانال';for(const line of rows){const s=line.trim();if(s.startsWith('#EXTINF')){title=s.split(',').pop().trim()||'کانال'}else if(s&&!s.startsWith('#')){try{const u=new URL(s,location.href);if(['http:','https:'].includes(u.protocol))entries.push({title,url:u.href})}catch(_){}}}tvChannel.innerHTML=entries.map((x,i)=>'<option value="'+i+'">'+x.title.replace(/[&<>"]/g,'')+'</option>').join('')||'<option value="">کانال معتبری پیدا نشد</option>';tvChannel._entries=entries;tvStatus.textContent=entries.length+' کانال از فایل خوانده شد.'};
-$('#mcTvPlaySelected').onclick=()=>{const a=tvChannel._entries?.[Number(tvChannel.value)];if(a)connectTv(a.url);else tvStatus.textContent='ابتدا یک فهرست معتبر بارگذاری و کانال انتخاب کن.'};
-
 $('#mcCopyCaption').onclick=async()=>{try{await navigator.clipboard.writeText($('#mcCaption').value);$('#mcSocialStatus').textContent='کپشن کپی شد'}catch(e){$('#mcSocialStatus').textContent='کپی خودکار در این مرورگر مجاز نیست.'}};
 })();
