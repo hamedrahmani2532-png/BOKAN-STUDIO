@@ -196,7 +196,7 @@ test('local model loader validates GPU features and fails cleanly on worker erro
   assert.ok(brain.includes("worker.addEventListener('error',onWorkerError)"));
   assert.ok(brain.includes("worker.addEventListener('messageerror',onWorkerError)"));
   assert.ok(brain.includes('60000'));
-  assert.ok(brain.includes('worker?.terminate()'));
+  assert.ok(brain.includes('worker.terminate()'));
 });
 
 test('low-confidence conversational messages can reach the local language model',()=>{
