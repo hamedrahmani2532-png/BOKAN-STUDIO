@@ -15,18 +15,22 @@ Pitch-class ranking is not definitive key or maqam detection. The BOKAN interfac
 
 ## Install
 
-Python 3.10 or 3.11 is recommended.
+Python 3.11 is recommended. From the repository's `ai-engine` folder:
+
+- **Windows:** double-click `setup_windows.bat`, then use `start_windows.bat`.
+- **macOS / Linux:** run `chmod +x setup_mac_linux.sh start_mac_linux.sh`, then `./setup_mac_linux.sh` and `./start_mac_linux.sh`.
+
+The setup helper creates an isolated virtual environment and installs the API and analysis dependencies. It asks before installing Demucs because PyTorch and its model dependencies are large. If you prefer manual installation:
 
 ```bash
-cd ai-engine
-python -m venv .venv
-# Windows: .venv\\Scripts\\activate
+python3.11 -m venv .venv
+# Windows PowerShell: .venv\\Scripts\\Activate.ps1
 # macOS / Linux: source .venv/bin/activate
 python -m pip install --upgrade pip
 pip install -r requirements.txt
 ```
 
-Install Ollama separately, then pull the default assistant model:
+Install Ollama separately from https://ollama.com/download, then pull the default assistant model:
 
 ```bash
 ollama pull qwen2.5:7b-instruct
@@ -45,7 +49,7 @@ pip install demucs
 uvicorn server:app --host 127.0.0.1 --port 8765
 ```
 
-Open http://127.0.0.1:8765/health to inspect which engines are actually available.
+Open http://127.0.0.1:8765/health to inspect which engines are actually available. Keep the launcher terminal open. Then open the GitHub Pages BOKAN STUDIO site, enter **موتورهای هوشمند**, keep the API address as `http://127.0.0.1:8765`, and select **بررسی اتصال**. The assistant is marked active only when both Ollama and the configured model are present.
 
 ## API
 
