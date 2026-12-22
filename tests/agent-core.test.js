@@ -98,3 +98,13 @@ test('audio-aware agent reports stereo correlation for stereo audio',()=>{
  const r=core.understand('فایل را تحلیل کن',{hasFile:true,buffer});
  assert.equal(r.audio.stereoCorrelation,1);
 });
+
+
+test('greeting with a direct complaint still receives a natural conversational reply',()=>{
+ for(const phrase of ['سلام خوبی جوابی نداری بدی','سلام، خوبی؟ چرا جواب نمیدی؟','درود خوبی جواب بده']){
+  const r=core.route(phrase);
+  assert.equal(r.route,'chat',phrase);
+  assert.equal(r.invokeModel,false,phrase);
+  assert.match(r.reply,/سلام|آماده‌ام/);
+ }
+});
