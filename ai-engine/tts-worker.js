@@ -21,10 +21,10 @@ try {
 
 const CACHE_NAME = "tiny-ava-v2-prod-1";
 const CACHE_URLS = [
-  "https://huggingface.co/mehdi-hf/tiny-ava/resolve/main/demo/assets/g2p/g2p_encoder.onnx",
-  "https://huggingface.co/mehdi-hf/tiny-ava/resolve/main/demo/assets/g2p/g2p_decoder.onnx",
-  "https://huggingface.co/mehdi-hf/tiny-ava/resolve/main/demo/assets/lexicon_en.tsv",
-  "https://huggingface.co/mehdi-hf/tiny-ava/resolve/main/models/v2/tiny-ava-v2.onnx",
+  "https://raw.githubusercontent.com/mallahyari/tiny-ava/188fd27c7df8a3672f06ccc172885916256b87e6/demo/assets/g2p/g2p_encoder.onnx",
+  "https://raw.githubusercontent.com/mallahyari/tiny-ava/188fd27c7df8a3672f06ccc172885916256b87e6/demo/assets/g2p/g2p_decoder.onnx",
+  "https://raw.githubusercontent.com/mallahyari/tiny-ava/188fd27c7df8a3672f06ccc172885916256b87e6/demo/assets/lexicon_en.tsv",
+  "https://huggingface.co/mehdi-hf/tiny-ava/resolve/main/onnx/tiny-ava-v2.onnx",
 ];
 const SAMPLE_RATE = 24000;
 const PEAK = 0.99;
@@ -154,10 +154,10 @@ async function loadAll() {
   ort.env.wasm.wasmPaths = ORT_CDN;
   ort.env.wasm.numThreads = 1;
 
-  const encBytes = await fetchBytes("https://huggingface.co/mehdi-hf/tiny-ava/resolve/main/demo/assets/g2p/g2p_encoder.onnx", "Loading Persian G2P encoder (3.5 MB)", 0.0, 0.12);
-  const decBytes = await fetchBytes("https://huggingface.co/mehdi-hf/tiny-ava/resolve/main/demo/assets/g2p/g2p_decoder.onnx", "Loading Persian G2P decoder (5.3 MB)", 0.12, 0.16);
-  const lexBytes = await fetchBytes("https://huggingface.co/mehdi-hf/tiny-ava/resolve/main/demo/assets/lexicon_en.tsv", "Loading English lexicon (3.3 MB)", 0.28, 0.10);
-  const ttsBytes = await fetchBytes("https://huggingface.co/mehdi-hf/tiny-ava/resolve/main/models/v2/tiny-ava-v2.onnx", "Loading tiny-ava v2 4-voice model (34.4 MB)", 0.38, 0.54);
+  const encBytes = await fetchBytes("https://raw.githubusercontent.com/mallahyari/tiny-ava/188fd27c7df8a3672f06ccc172885916256b87e6/demo/assets/g2p/g2p_encoder.onnx", "Loading Persian G2P encoder (3.5 MB)", 0.0, 0.12);
+  const decBytes = await fetchBytes("https://raw.githubusercontent.com/mallahyari/tiny-ava/188fd27c7df8a3672f06ccc172885916256b87e6/demo/assets/g2p/g2p_decoder.onnx", "Loading Persian G2P decoder (5.3 MB)", 0.12, 0.16);
+  const lexBytes = await fetchBytes("https://raw.githubusercontent.com/mallahyari/tiny-ava/188fd27c7df8a3672f06ccc172885916256b87e6/demo/assets/lexicon_en.tsv", "Loading English lexicon (3.3 MB)", 0.28, 0.10);
+  const ttsBytes = await fetchBytes("https://huggingface.co/mehdi-hf/tiny-ava/resolve/main/onnx/tiny-ava-v2.onnx", "Loading tiny-ava v2 4-voice model (34.4 MB)", 0.38, 0.54);
 
   sendStatus("Initializing ONNX Runtime Web...", 0.94);
   enLex = new Map();
