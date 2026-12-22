@@ -105,7 +105,7 @@ test('mobile studio agent UI and command execution are wired', () => {
   for (const id of ['mobileAgentLog', 'mobileAgentForm', 'mobileAgentInput', 'agentVoiceEnabled', 'agentVoiceRate', 'agentVoicePitch', 'agentVoiceStatus']) {
     assert.ok(html.includes('id="' + id + '"'), 'missing agent UI ' + id);
   }
-  for (const command of ['تحلیل فایل صوتی را', 'پردازش فعلی را', 'فایل را پخش کن', 'خروجی WAV بگیر']) {
+  for (const command of ['فایل صوتی را تحلیل کن', 'پردازش فعلی را', 'فایل را پخش کن', 'خروجی WAV بگیر']) {
     assert.ok(html.includes(command), 'missing agent shortcut ' + command);
   }
   for (const capability of ['window.BokanMobileAgent', 'async function agentRun', 'await analyze()', 'await render()', 'bokan-agent-master.wav', 'const agentPersona=', 'speechSynthesis', 'SpeechSynthesisUtterance', 'choosePersianVoice']) {
