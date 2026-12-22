@@ -59,3 +59,21 @@ test('explicit music structure request remains a creative brief',()=>{
  assert.equal(r.intent,'creative_brief');
  assert.equal(r.options.length,3);
 });
+
+test('owner introduction is recognized with punctuation and a greeting prefix',()=>{
+ for(const phrase of ['من رحمانی هستم، مالک تو','سلام، من رحمانی هستم مالک تو','من مالک این استودیو هستم','اینجانب رحمانی مدیر بوکان استودیو هستم']){
+  const r=core.understand(phrase);
+  assert.equal(r.intent,'conversation',phrase);
+  assert.match(r.reply,/مالک BOKAN STUDIO/);
+ }
+});
+test('ordinary introduction without an owner claim stays conversational',()=>{
+ const r=core.understand('من رحمانی هستم');
+ assert.equal(r.intent,'conversation');
+ assert.doesNotMatch(r.reply,/معماری|آهنگ/);
+});
+test('owner conversation never creates a music architecture even when the model is active',()=>{
+ const r=core.understand('من رحمانی هستم مالک تو');
+ assert.equal(r.options.length,0);
+ assert.equal(r.needsFile,false);
+});
