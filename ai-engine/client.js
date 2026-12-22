@@ -50,12 +50,12 @@ async function analyze(){
 function makeImpulse(ctx,seconds=1.6,decay=2.2){const len=Math.floor(ctx.sampleRate*seconds),ir=ctx.createBuffer(2,len,ctx.sampleRate);for(let c=0;c<2;c++){const d=ir.getChannelData(c);for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/len,decay)}return ir}
 async function render(){
  const b=state.buffer;if(!b)throw Error('ابتدا فایل صوتی را انتخاب کن.');
- const rate=b.sampleRate,offline=new OfflineAudioContext(b.numberOfChannels,b.length,rate);
+ const rate=b.sampleRate,Offline=window.OfflineAudioContext||window.webkitOfflineAudioContext;if(!Offline)throw Error('پردازش آفلاین در این مرورگر پشتیبانی نمی‌شود.');const offline=new Offline(b.numberOfChannels,b.length,rate);
  const src=offline.createBufferSource();src.buffer=b;
  let node=src;
- const high=offline.createBiquadFilter();high.type='highpass';high.frequency.value=Number($('fxHighpass').value);node.connect(high);node=high;
- const low=offline.createBiquadFilter();low.type='lowpass';low.frequency.value=Number($('fxLowpass').value);node.connect(low);node=low;
- const eq=offline.createBiquadFilter();eq.type='peaking';eq.frequency.value=Number($('fxEqFreq').value);eq.Q.value=1;eq.gain.value=Number($('fxEqGain').value);node.connect(eq);node=eq;
+ const high=offline.createBiquadFilter();high.type='highpass';high.frequency.value=clamp(Number($('fxHighpass').value),20,rate/2-1);node.connect(high);node=high;
+ const low=offline.createBiquadFilter();low.type='lowpass';low.frequency.value=clamp(Number($('fxLowpass').value),100,rate/2-1);node.connect(low);node=low;
+ const eq=offline.createBiquadFilter();eq.type='peaking';eq.frequency.value=clamp(Number($('fxEqFreq').value),40,rate/2-1);eq.Q.value=1;eq.gain.value=Number($('fxEqGain').value);node.connect(eq);node=eq;
  const comp=offline.createDynamicsCompressor();comp.threshold.value=Number($('fxThreshold').value);comp.ratio.value=Number($('fxRatio').value);comp.attack.value=.012;comp.release.value=.18;node.connect(comp);node=comp;
  const wet=Number($('fxReverb').value)/100;
  if(wet>0){const dry=offline.createGain(),send=offline.createGain(),conv=offline.createConvolver(),returnGain=offline.createGain();conv.buffer=makeImpulse(offline,1.8,2.4);send.gain.value=wet;returnGain.gain.value=wet*.55;node.connect(dry);node.connect(send);send.connect(conv);conv.connect(returnGain);dry.connect(offline.destination);returnGain.connect(offline.destination)}
@@ -79,7 +79,7 @@ $('mobileProcessBtn')?.addEventListener('click',()=>render().catch(e=>set('mobil
 $('mobilePlayBtn')?.addEventListener('click',async()=>{try{await audioContext().resume();preview(state.processed||state.buffer)}catch(e){set('mobileStatus',e.message)}});
 $('mobileExportBtn')?.addEventListener('click',async()=>{try{const b=state.processed||await render();download(wavBlob(b),'bokan-mobile-master.wav');set('mobileStatus','خروجی WAV آماده شد')}catch(e){set('mobileStatus',e.message)}});
 $('mobileResetFx')?.addEventListener('click',()=>{for(const [id,val] of Object.entries({fxHighpass:35,fxLowpass:18000,fxEqFreq:2500,fxEqGain:0,fxThreshold:-18,fxRatio:3,fxReverb:0})){const el=$(id);if(el){el.value=val;const out=$(id+'Out');if(out)out.textContent=val+(id==='fxReverb'?'%':id==='fxEqGain'||id==='fxThreshold'?' dB':'' )}}set('mobileStatus','تنظیمات افکت بازنشانی شد')});
-for(const id of ['fxHighpass','fxLowpass','fxEqFreq','fxEqGain','fxThreshold','fxRatio','fxReverb'])$(id)?.addEventListener('input',e=>{const out=$(id+'Out');if(out)out.textContent=e.target.value+(id==='fxReverb'?'%':id==='fxEqGain'||id==='fxThreshold'?' dB':'')});
+for(const id of ['fxHighpass','fxLowpass','fxEqFreq','fxEqGain','fxThreshold','fxRatio','fxReverb'])$(id)?.addEventListener('input',e=>{const out=$(id+'Out');if(out)out.textContent=e.target.value+(id==='fxReverb'?'%':id==='fxEqGain'||id==='fxThreshold'?' dB':'');state.processed=null});
 set('aiOverallStatus','پردازش محلی مرورگر');
 set('aiConnectionHint','بدون اتصال به رایانه، حساب ابری یا کلید API؛ فایل صوتی روی همین گوشی پردازش می‌شود.');
 set('aiEngineNotes','هسته پردازش موبایل فعال است. این نسخه تحلیل و افکت‌های پایه را در مرورگر اجرا می‌کند؛ جداسازی Stem و تولید مولد موسیقی هنوز فعال نیستند.');
