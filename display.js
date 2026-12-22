@@ -9,7 +9,7 @@
   $('displayRestore').addEventListener('click',restore);
   $('displayMinimize').addEventListener('click',minimize);
   $('displayExit').addEventListener('click',minimize);
-  $('displayPlay').addEventListener('click',()=>{root.classList.remove('display-off');const b=$('proPlayBtn')||$('playBtn')||$('playSequence');if(b){b.click();state.textContent='فرمان پخش ارسال شد';}else{state.textContent='پخش‌کننده در این صفحه در دسترس نیست';}});
+  $('displayPlay').addEventListener('click',()=>{root.classList.remove('display-off');const page=document.querySelector('.page.active');const id=page&&page.id;const target=id==='page-pro'?'proPlayBtn':id==='page-audio'?'playBtn':id==='page-composer'?'playSequence':null;const b=target&&$(target);if(b){b.click();state.textContent='فرمان پخش ارسال شد';}else{state.textContent='ابتدا وارد آزمایشگاه، آهنگ‌ساز یا استودیوی حرفه‌ای شو';}});
   $('displayStop').addEventListener('click',()=>{['proStopBtn','stopBtn','proStopSeqBtn'].forEach(id=>{const b=$(id);if(b)b.click();});state.textContent='متوقف شد';});
   $('displayPower').addEventListener('click',()=>{if(!root.classList.contains('display-off')){['proStopBtn','stopBtn','proStopSeqBtn'].forEach(id=>{const b=$(id);if(b)b.click();});root.classList.add('display-off');state.textContent='نمایشگر خاموش است';}else{root.classList.remove('display-off');state.textContent='نمایشگر روشن شد؛ برای پخش دکمه ▶ را بزن';}});
   $('displayPlay').setAttribute('aria-label','پخش یا مکث');
