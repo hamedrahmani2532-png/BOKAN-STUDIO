@@ -9,10 +9,10 @@
   $('displayRestore').addEventListener('click',restore);
   $('displayMinimize').addEventListener('click',minimize);
   $('displayExit').addEventListener('click',minimize);
-  $('displayPlay').addEventListener('click',()=>{const b=$('proPlayBtn');if(b)b.click();else state.textContent='پخش‌کننده حرفه‌ای در دسترس نیست';});
+  $('displayPlay').addEventListener('click',()=>{root.classList.remove('display-off');const b=$('proPlayBtn')||$('playBtn')||$('playSequence');if(b){b.click();state.textContent='فرمان پخش ارسال شد';}else{state.textContent='پخش‌کننده در این صفحه در دسترس نیست';}});
   $('displayStop').addEventListener('click',()=>{['proStopBtn','stopBtn','proStopSeqBtn'].forEach(id=>{const b=$(id);if(b)b.click();});state.textContent='متوقف شد';});
   $('displayPower').addEventListener('click',()=>{if(!root.classList.contains('display-off')){['proStopBtn','stopBtn','proStopSeqBtn'].forEach(id=>{const b=$(id);if(b)b.click();});root.classList.add('display-off');state.textContent='نمایشگر خاموش است';}else{root.classList.remove('display-off');state.textContent='نمایشگر روشن شد؛ برای پخش دکمه ▶ را بزن';}});
-  $('displayPlay').addEventListener('click',()=>root.classList.remove('display-off'));
+  $('displayPlay').setAttribute('aria-label','پخش یا مکث');
   root.querySelectorAll('[data-display-size]').forEach(b=>b.addEventListener('click',()=>{
     const size=b.dataset.displaySize;
     root.classList.remove('size-small','size-medium','size-large');root.classList.add('size-'+size);
@@ -20,7 +20,6 @@
   }));
   const play=$('proPlayBtn');
   if(play&&window.MutationObserver){new MutationObserver(()=>{state.textContent=play.textContent.trim()==='Ⅱ'?'در حال پخش':'آماده پخش';}).observe(play,{childList:true,characterData:true,subtree:true});}
-  const audioStatus=$('audioStatus');
-  if(audioStatus&&window.MutationObserver){new MutationObserver(()=>{if(audioStatus.textContent.trim())state.textContent=audioStatus.textContent.trim();}).observe(audioStatus,{childList:true,characterData:true,subtree:true});}
+  ['audioStatus','proStatus'].forEach(id=>{const el=$(id);if(el&&window.MutationObserver){new MutationObserver(()=>{if(el.textContent.trim())state.textContent=el.textContent.trim();}).observe(el,{childList:true,characterData:true,subtree:true});}});
   root.classList.add('size-small');
 })();
