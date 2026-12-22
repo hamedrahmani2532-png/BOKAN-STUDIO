@@ -6,3 +6,27 @@
 .agent-voice-settings{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:12px;background:#0b0b0b;border:1px solid #303030;border-radius:12px}.agent-voice-settings label{display:grid;gap:7px;color:#ddd;font-size:12px}.agent-voice-settings label:first-child{display:flex;align-items:center;grid-column:1/-1;font-size:13px}.agent-voice-settings input[type=range]{width:100%;accent-color:#e52d3e}.agent-voice-settings input[type=checkbox]{accent-color:#e52d3e}.agent-voice-settings output{color:#ff626d;font-variant-numeric:tabular-nums}.agent-voice-settings small{grid-column:1/-1;color:#999;line-height:1.8}@media(max-width:520px){.agent-voice-settings{grid-template-columns:1fr}}
 
 .vocal-visual-heading{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;color:#eee;font-size:13px}.vocal-visual-heading span{color:#999;font-size:11px}.vocal-chart-scroll{width:100%;max-width:100%;overflow-x:auto;overflow-y:hidden;background:#080808;border:1px solid #292929;border-radius:12px;overscroll-behavior-x:contain}.vocal-chart-empty{min-height:180px;display:grid;place-items:center;padding:20px;text-align:center;color:#888;font-size:12px;line-height:1.9}.vocal-chart-scroll svg{display:block;height:310px;max-width:none}.vocal-chart-scroll svg text{font-family:system-ui,sans-serif;fill:#aaa;font-size:11px}.vocal-chart-scroll svg .gridline{stroke:#252525;stroke-width:1}.vocal-chart-scroll svg .axisline{stroke:#555;stroke-width:1}.vocal-chart-scroll svg .pitch-line{fill:none;stroke:#ff5363;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}.vocal-chart-scroll svg .pitch-point{fill:#ffd0d4;stroke:#ff5363;stroke-width:1}.vocal-chart-scroll svg .note-block{fill:#8f1f32;stroke:#ff5363;stroke-width:.8}.vocal-chart-scroll svg .note-label{fill:#fff;font-size:10px}.vocal-chart-scroll svg .lane-label{fill:#d7a3a8;font-size:10px}@media(max-width:520px){.vocal-chart-scroll svg{height:285px}.vocal-visual-heading{align-items:flex-start;flex-direction:column;gap:4px}}
+
+
+/* ChatGPT-inspired, top-positioned BOKAN conversation panel */
+.mobile-agent-panel{margin:0 0 18px;padding:16px;gap:14px;border:1px solid #343434;border-radius:18px;background:linear-gradient(180deg,#151515 0%,#0b0b0b 100%);box-shadow:0 12px 34px #0008}
+.bokan-chat-head{display:flex;align-items:center;gap:11px;padding-bottom:12px;border-bottom:1px solid #292929}
+.bokan-chat-avatar{width:38px;height:38px;flex:0 0 38px;display:grid;place-items:center;border-radius:13px;background:#a91430;color:#fff;font-size:21px;font-weight:900;box-shadow:0 5px 18px #a9143040}
+.bokan-chat-title{display:grid;gap:3px;flex:1}
+.bokan-chat-title b{font-size:15px;color:#fff}
+.bokan-chat-title small{display:flex;align-items:center;gap:6px;color:#aaa;font-size:11px}
+.bokan-chat-title small i{width:7px;height:7px;border-radius:50%;background:#48c78e;box-shadow:0 0 8px #48c78e88}
+.bokan-chat-intro{margin:0;color:#aaa;font-size:12px;line-height:1.8}
+.mobile-agent-log{min-height:210px;max-height:48vh;padding:16px;background:#080808;border:1px solid #292929;border-radius:14px;gap:13px}
+.agent-message{max-width:min(88%,620px);padding:11px 14px;border-radius:15px;font-size:13px;line-height:1.9}
+.agent-system{border-top-right-radius:5px;background:#1a1a1a;border-color:#333}
+.agent-user{border-top-left-radius:5px;background:#32151b;border-color:#77303d}
+.agent-warning{border-top-right-radius:5px}
+.mobile-agent-form{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center;padding:7px;background:#080808;border:1px solid #3a3a3a;border-radius:14px}
+.mobile-agent-form input{height:44px;border:0;background:transparent;padding:0 10px;outline:none}
+.mobile-agent-form input:focus{box-shadow:none}
+.mobile-agent-form button{min-width:76px;min-height:42px;border-radius:11px}
+.mobile-agent-form button[type=submit]{background:#b71936}
+.mobile-agent-shortcuts{gap:7px}
+.mobile-agent-shortcuts button{border-radius:18px;background:#171717;border-color:#343434}
+@media(max-width:520px){.mobile-agent-form{grid-template-columns:minmax(0,1fr) auto auto}.mobile-agent-form button{width:auto;min-width:54px;padding:0 10px}.mobile-agent-log{min-height:190px;max-height:45vh}.mobile-agent-panel{padding:12px;border-radius:15px}}
