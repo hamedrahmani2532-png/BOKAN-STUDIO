@@ -108,7 +108,7 @@ test('mobile studio agent UI and command execution are wired', () => {
   for (const command of ['فایل صوتی را تحلیل کن', 'پردازش فعلی را', 'فایل را پخش کن', 'خروجی WAV بگیر']) {
     assert.ok(html.includes(command), 'missing agent shortcut ' + command);
   }
-  for (const capability of ['window.BokanMobileAgent', 'async function agentRun', 'await analyze()', 'await render()', 'bokan-agent-master.wav', 'const agentPersona=', 'speechSynthesis', 'SpeechSynthesisUtterance', 'choosePersianVoice']) {
+  for (const capability of ['window.BokanMobileAgent', 'async function agentRun', 'await analyze()', 'await render()', 'bokan-agent-master.wav', 'const agentPersona=', 'speechSynthesis', 'SpeechSynthesisUtterance', 'chooseAgentVoice']) {
     assert.ok(client.includes(capability), 'missing agent capability ' + capability);
   }
   assert.ok(client.includes('data-agent-command'));
@@ -172,4 +172,36 @@ test('Media Center has no exposed client-side TV PIN or embedded stream token', 
   assert.ok(!media.includes('onetv202'), 'provider token must not be embedded in public JavaScript');
   assert.ok(media.includes('توجه امنیتی'));
   assert.ok(media.includes('mcTvConnect'));
+});
+
+
+test('BOKAN owner persona is loaded before the assistant and cached by the service worker',()=>{
+  const html=read('index.html');
+  const sw=read('sw.js');
+  const persona=read('ai-engine/persona.js');
+  const brain=read('ai-engine/local-brain.js');
+  const personaAt=html.indexOf('<script src="ai-engine/persona.js"></script>');
+  const coreAt=html.indexOf('<script src="ai-engine/agent-core.js"></script>');
+  const brainAt=html.indexOf('<script src="ai-engine/local-brain.js"></script>');
+  assert.ok(personaAt>=0 && personaAt<coreAt && coreAt<brainAt);
+  assert.ok(sw.includes("'./ai-engine/persona.js'"));
+  assert.ok(persona.includes("name:'رحمانی'"));
+  assert.ok(persona.includes('رحمانی صاحب اختیار و مرجع نهایی تصمیم‌گیری'));
+  assert.ok(brain.includes('window.BokanPersona?.systemPrompt'));
+});
+
+test('local model loader validates GPU features and fails cleanly on worker errors or timeout',()=>{
+  const brain=read('ai-engine/local-brain.js');
+  assert.ok(brain.includes('required_features'));
+  assert.ok(brain.includes("worker.addEventListener('error',onWorkerError)"));
+  assert.ok(brain.includes("worker.addEventListener('messageerror',onWorkerError)"));
+  assert.ok(brain.includes('60000'));
+  assert.ok(brain.includes('worker.terminate()'));
+});
+
+test('low-confidence conversational messages can reach the local language model',()=>{
+  const client=read('ai-engine/client.js');
+  assert.ok(client.includes("reasoning?.intent==='conversation'&&Number(reasoning.confidence||0)>=0.9"));
+  assert.ok(client.includes("if(!explicit[intent.command]?.test(raw))"));
+  assert.ok(client.includes("reasoning?.intent==='conversation'&&Number(reasoning.confidence||0)<0.9&&window.BokanLocalBrain?.isReady()"));
 });
