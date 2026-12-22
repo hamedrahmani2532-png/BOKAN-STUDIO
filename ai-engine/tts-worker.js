@@ -1,8 +1,23 @@
 // tiny-ava v2 Web Worker: Unified 4-Voice Bilingual (FA + EN) 100% In-Browser TTS
 // Models: tiny-ava-v2.onnx (34.4 MB) + persian-g2p-tiny int8 ONNX (8.4 MB) + lexicon_en.tsv (3.3 MB)
 
-const ORT_CDN = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/";
-importScripts(ORT_CDN + "ort.wasm.min.js");
+const ORT_CDN_CANDIDATES = [
+  "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/",
+  "https://unpkg.com/onnxruntime-web@1.20.1/dist/",
+];
+let ORT_CDN = ORT_CDN_CANDIDATES[0];
+try {
+  importScripts(ORT_CDN + "ort.wasm.min.js");
+} catch (primaryError) {
+  ORT_CDN = ORT_CDN_CANDIDATES[1];
+  try {
+    importScripts(ORT_CDN + "ort.wasm.min.js");
+  } catch (fallbackError) {
+    throw new Error("ONNX Runtime could not load from either CDN: " +
+      String(primaryError && primaryError.message || primaryError) + " | " +
+      String(fallbackError && fallbackError.message || fallbackError));
+  }
+}
 
 const CACHE_NAME = "tiny-ava-v2-prod-1";
 const CACHE_URLS = [
@@ -84,32 +99,53 @@ async function fetchBytes(url, label, baseP, spanP) {
     }
   } catch (_) { store = null; }
 
-  const resp = await fetch(url);
-  if (!resp.ok) throw new Error(`HTTP ${resp.status} fetching ${url}`);
-  const total = Number(resp.headers.get("content-length")) || 0;
-  if (!resp.body || !total) {
-    const buf = new Uint8Array(await resp.arrayBuffer());
-    if (store) store.put(url, new Response(buf)).catch(() => {});
-    sendStatus(label, baseP + spanP);
-    return buf;
+  let lastError = null;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 150000);
+    try {
+      sendStatus(attempt ? `Retrying ${label}...` : label, baseP);
+      const resp = await fetch(url, { signal: controller.signal });
+      if (!resp.ok) throw new Error(`HTTP ${resp.status} fetching ${url}`);
+      const total = Number(resp.headers.get("content-length")) || 0;
+      let out;
+      if (!resp.body || !total) {
+        out = new Uint8Array(await resp.arrayBuffer());
+      } else {
+        const reader = resp.body.getReader();
+        const chunks = [];
+        let got = 0;
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          chunks.push(value);
+          got += value.length;
+          sendStatus(label, baseP + spanP * Math.min(1, got / total));
+        }
+        out = new Uint8Array(got);
+        let off = 0;
+        for (const chunk of chunks) { out.set(chunk, off); off += chunk.length; }
+      }
+      if (store) {
+        try { await store.put(url, new Response(out.slice(0))); } catch (_) {}
+      }
+      sendStatus(label, baseP + spanP);
+      return out;
+    } catch (error) {
+      lastError = error;
+      if (attempt === 0) {
+        sendStatus(`${label} failed; retrying once...`, baseP);
+        await new Promise(resolve => setTimeout(resolve, 900));
+      }
+    } finally {
+      clearTimeout(timeout);
+    }
   }
-  const reader = resp.body.getReader();
-  const chunks = [];
-  let got = 0;
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    chunks.push(value);
-    got += value.length;
-    sendStatus(label, baseP + spanP * Math.min(1, got / total));
-  }
-  const out = new Uint8Array(got);
-  let off = 0;
-  for (const c of chunks) { out.set(c, off); off += c.length; }
-  if (store) store.put(url, new Response(out)).catch(() => {});
-  return out;
+  const detail = lastError && lastError.name === "AbortError"
+    ? "download timed out after 150 seconds"
+    : String(lastError && lastError.message || lastError || "unknown network error");
+  throw new Error(`${label} failed: ${detail}`);
 }
-
 async function loadAll() {
   if (ttsSess && g2pEncSess && g2pDecSess && enLex) {
     postMessage({ type: "ready" });
@@ -419,20 +455,7 @@ self.onmessage = async (ev) => {
         allPhones.push(ph.syms.join(" "));
 
         if (firstAudioMs === null) firstAudioMs = performance.now() - tStart;
-        // Stream chunk immediately to main thread for instant Web Audio playback!
-        const chunkCopy = new Float32Array(cleanWave);
-        postMessage(
-          {
-            type: "chunk",
-            id,
-            index: i,
-            total: sents.length,
-            audio: chunkCopy,
-            sampleRate: SAMPLE_RATE,
-            ttfbSec: firstAudioMs / 1000,
-          },
-          [chunkCopy.buffer]
-        );
+        // The client plays the single assembled `done` buffer; do not transfer duplicate chunks.
       }
 
       if (!waves.length) {
