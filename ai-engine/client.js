@@ -177,18 +177,21 @@ function sayAgentText(message){
  if(!$('agentVoiceEnabled')?.checked||!('speechSynthesis' in window)||!window.SpeechSynthesisUtterance)return;
  const text=String(message||'').replace(/[\u{1F300}-\u{1FAFF}]/gu,'').slice(0,700);
  if(!text)return;
- const lang=selectedAgentLanguage();
- window.speechSynthesis.cancel();
+ const synth=window.speechSynthesis,lang=selectedAgentLanguage();
+ synth.cancel();
  const utter=new SpeechSynthesisUtterance(text);utter.lang=lang;
  agentVoice=chooseAgentVoice(lang);if(agentVoice)utter.voice=agentVoice;
- utter.rate=Number($('agentVoiceRate')?.value||.92);utter.pitch=Number($('agentVoicePitch')?.value||1.08);utter.volume=1;
- window.speechSynthesis.speak(utter);
+ utter.rate=clamp(Number($('agentVoiceRate')?.value||.92),.75,1.1);
+ utter.pitch=clamp(Number($('agentVoicePitch')?.value||1.08),.85,1.25);utter.volume=1;
+ utter.onstart=()=>{const el=$('agentVoiceStatus');if(el)el.textContent='پاسخ در حال خوانده‌شدن است · '+languageLabel(lang)};
+ utter.onerror=event=>{const el=$('agentVoiceStatus');if(el)el.textContent='خواندن پاسخ ناموفق بود: '+(event.error||'خطای موتور گفتار')+' · متن پاسخ در دسترس است.'};
+ try{synth.resume();synth.speak(utter)}catch(error){const el=$('agentVoiceStatus');if(el)el.textContent='موتور گفتار اجرا نشد: '+error.message}
 }
 function refreshAgentVoiceStatus(){
  const el=$('agentVoiceStatus');if(!el)return;
- if(!('speechSynthesis' in window)){el.textContent='این مرورگر رابط گفتار را ارائه نمی‌کند؛ پاسخ متنی همچنان فعال است.';return}
+ if(!('speechSynthesis' in window)||!window.SpeechSynthesisUtterance){el.textContent='موتور گفتار در این مرورگر در دسترس نیست؛ پاسخ‌ها فقط متنی خواهند بود.';return}
  const lang=selectedAgentLanguage(),voice=chooseAgentVoice(lang),label=languageLabel(lang);
- el.textContent=voice?'صدای '+label+' موجود: '+voice.name+' · '+voice.lang:'صدای '+label+' در فهرست موتور گفتار گوشی نیست؛ پاسخ متنی فعال می‌ماند و ممکن است گفتار پشتیبانی نشود.';
+ el.textContent=voice?'صدای '+label+' آماده است: '+voice.name+' · '+voice.lang:'صدای اختصاصی '+label+' پیدا نشد؛ مرورگر از صدای پیش‌فرض دستگاه استفاده می‌کند و تلفظ ممکن است دقیق نباشد.';
 }
 if('speechSynthesis' in window){window.speechSynthesis.onvoiceschanged=refreshAgentVoiceStatus;setTimeout(refreshAgentVoiceStatus,400)}
 $('agentSpeechLang')?.addEventListener('change',()=>{if(agentRecognition&&!agentListening)agentRecognition.lang=selectedAgentLanguage();refreshAgentVoiceStatus();if('speechSynthesis' in window)window.speechSynthesis.cancel()});
@@ -271,19 +274,45 @@ document.querySelectorAll('[data-agent-command]').forEach(button=>button.addEven
 
 
 let agentRecognition=null,agentListening=false;
+function speechErrorMessage(code){
+ const messages={
+  'not-allowed':'مجوز میکروفون یا تشخیص گفتار رد شده است؛ مجوز Microphone این سایت را در تنظیمات مرورگر فعال کن.',
+  'service-not-allowed':'سرویس تشخیص گفتار مرورگر اجازه اجرا نداد.',
+  'audio-capture':'میکروفون در دسترس نیست یا برنامه دیگری آن را در اختیار گرفته است.',
+  'no-speech':'صدایی تشخیص داده نشد؛ واضح صحبت کن و دوباره امتحان کن.',
+  'network':'ارتباط سرویس تشخیص گفتار قطع است. این قابلیت ممکن است به اینترنت و سرویس مرورگر وابسته باشد.',
+  'language-not-supported':'زبان انتخاب‌شده توسط سرویس تشخیص گفتار این مرورگر پشتیبانی نمی‌شود.',
+  'aborted':'شنیدن صدا متوقف شد.'
+ };
+ return messages[code]||('خطای تشخیص گفتار: '+(code||'نامشخص'));
+}
 function setupAgentSpeechInput(){
  const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
  const button=$('agentMicBtn'),input=$('mobileAgentInput'),status=$('agentVoiceStatus');
  if(!button)return;
- if(!SpeechRecognition){button.disabled=true;button.title='تشخیص گفتار در این مرورگر پشتیبانی نمی‌شود';if(status)status.textContent+=' · ورودی صوتی در این مرورگر پشتیبانی نمی‌شود؛ از Chrome استفاده کن.';return}
- agentRecognition=new SpeechRecognition();agentRecognition.lang=$('agentSpeechLang')?.value||'fa-IR';$('agentSpeechLang')?.addEventListener('change',()=>{if(agentRecognition&&!agentListening)agentRecognition.lang=$('agentSpeechLang').value});agentRecognition.continuous=false;agentRecognition.interimResults=false;agentRecognition.maxAlternatives=1;
- agentRecognition.onstart=()=>{agentListening=true;button.textContent='■ توقف';button.classList.add('recording');if(status)status.textContent='در حال شنیدن فرمان فارسی…'};
- agentRecognition.onresult=async event=>{const transcript=event.results?.[0]?.[0]?.transcript?.trim();if(!transcript)return;input.value=transcript;if(status)status.textContent='فرمان دریافت شد؛ در حال اجرا…';try{await agentRun(transcript)}catch(error){agentSay('اجرای فرمان صوتی ناموفق بود: '+error.message,'agent-warning')}};
- agentRecognition.onerror=event=>{if(status)status.textContent=event.error==='not-allowed'?'دسترسی میکروفون داده نشد؛ مجوز سایت را در مرورگر فعال کن.':'خطای تشخیص گفتار: '+event.error};
- agentRecognition.onend=()=>{agentListening=false;button.textContent='🎙 صحبت';button.classList.remove('recording');if(status&&status.textContent==='در حال شنیدن فرمان فارسی…')status.textContent='برای فرمان صوتی، دکمه صحبت را بزن.'};
- button.addEventListener('click',()=>{if(agentListening){agentRecognition.stop();return}try{agentRecognition.start()}catch(error){if(status)status.textContent='میکروفون آماده نیست؛ دوباره تلاش کن.'}});
+ const secure=window.isSecureContext===true||location.hostname==='localhost';
+ if(!secure){button.disabled=true;button.title='ورودی صوتی فقط در اتصال امن HTTPS فعال می‌شود';if(status)status.textContent='ورودی صوتی به اتصال امن HTTPS نیاز دارد؛ سایت را با نشانی https باز کن.';return}
+ if(!SpeechRecognition){button.disabled=true;button.title='این مرورگر Web Speech Recognition ندارد';if(status)status.textContent='تشخیص گفتار در این مرورگر ارائه نشده است. ضبط صدا جداگانه در بخش «ضبط صدای کاربر» موجود است؛ تبدیل خودکار گفتار به متن در این مرورگر قابل اجرا نیست.';return}
+ agentRecognition=new SpeechRecognition();
+ agentRecognition.lang=selectedAgentLanguage();agentRecognition.continuous=false;agentRecognition.interimResults=false;agentRecognition.maxAlternatives=1;
+ agentRecognition.onstart=()=>{agentListening=true;button.textContent='■ توقف';button.classList.add('recording');button.setAttribute('aria-label','توقف دریافت گفتار');button.disabled=false;if(status)status.textContent='در حال شنیدن '+languageLabel(selectedAgentLanguage())+'… پس از پایان صحبت، کمی مکث کن.'};
+ agentRecognition.onresult=async event=>{
+  const transcript=Array.from(event.results||[]).slice(event.resultIndex||0).map(result=>result?.[0]?.transcript||'').join(' ').trim();
+  if(!transcript){if(status)status.textContent='گفتار قابل تبدیل به متن نبود؛ دوباره تلاش کن.';return}
+  input.value=transcript;input.dispatchEvent(new Event('input',{bubbles:true}));
+  if(status)status.textContent='متن گفتار دریافت شد؛ در حال ارسال به دستیار…';
+  try{await agentRun(transcript)}catch(error){agentSay('اجرای فرمان صوتی ناموفق بود: '+error.message,'agent-warning')}
+ };
+ agentRecognition.onerror=event=>{if(status)status.textContent=speechErrorMessage(event.error)};
+ agentRecognition.onend=()=>{agentListening=false;button.textContent='🎙 صحبت';button.classList.remove('recording');button.setAttribute('aria-label','شروع فرمان صوتی');if(status&&status.textContent.startsWith('در حال شنیدن'))status.textContent='دریافت گفتار پایان یافت. برای فرمان بعدی دوباره «صحبت» را بزن.'};
+ button.addEventListener('click',()=>{
+  if(agentListening){try{agentRecognition.stop()}catch(error){if(status)status.textContent='توقف دریافت گفتار ناموفق بود: '+error.message}return}
+  try{agentRecognition.lang=selectedAgentLanguage();agentRecognition.start();if(status)status.textContent='درخواست دسترسی به میکروفون…'}
+  catch(error){const code=error?.name==='NotAllowedError'?'not-allowed':error?.name==='InvalidStateError'?'aborted':error?.name;if(status)status.textContent=speechErrorMessage(code)}
+ });
 }
 setupAgentSpeechInput();
+
 const agentQuickOpen=$('agentQuickOpen');
 agentQuickOpen?.addEventListener('click',()=>{
  document.querySelector('[data-page="ai"]')?.click();
