@@ -114,3 +114,32 @@ test('README shows current version', () => {
   assert.ok(read('README_FA.md').includes('OFFLINE MUSIC PRO'));
   assert.ok(read('README_FA.md').includes('https://hamedrahmani2532-png.github.io/BOKAN-STUDIO/'));
 });
+
+test('AI engine workspace is fully wired to its local backend assets', () => {
+  const html = read('index.html');
+  const app = read('app.js');
+  const client = read('ai-engine/client.js');
+  const server = read('ai-engine/server.py');
+  const sw = read('sw.js');
+  for (const id of ['aiOverallStatus', 'aiApiBase', 'aiConnectBtn', 'aiPrompt', 'aiAskBtn', 'aiAudioFile', 'aiAnalyzeBtn', 'aiSeparateBtn', 'aiDenoiseBtn']) {
+    assert.ok(html.includes('id="' + id + '"'), 'missing AI control ' + id);
+  }
+  assert.ok(app.includes("'composer','ai','library'"));
+  assert.ok(html.includes('ai-engine/client.js'));
+  assert.ok(html.includes('ai-engine/ui.css'));
+  assert.ok(sw.includes('./ai-engine/client.js'));
+  assert.ok(sw.includes('./ai-engine/ui.css'));
+  for (const route of ['/health', '/api/assistant', '/api/analyze', '/api/separate', '/api/denoise']) {
+    assert.ok(server.includes(route), 'missing backend route ' + route);
+  }
+  assert.ok(client.includes('/api/assistant'));
+  assert.ok(client.includes('/api/analyze'));
+  assert.ok(client.includes('/api/separate'));
+  assert.ok(client.includes('/api/denoise'));
+});
+
+test('local AI engine setup and launcher helpers are present', () => {
+  for (const file of ['ai-engine/server.py', 'ai-engine/requirements.txt', 'ai-engine/README.md', 'ai-engine/setup_windows.bat', 'ai-engine/start_windows.bat', 'ai-engine/setup_mac_linux.sh', 'ai-engine/start_mac_linux.sh']) {
+    assert.ok(exists(file), 'missing engine setup file ' + file);
+  }
+});
