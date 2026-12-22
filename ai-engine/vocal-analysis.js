@@ -27,7 +27,7 @@ function estimatePitch(frame,sr,minHz=65,maxHz=1000){
 }
 function analyze(buffer){
  const sr=buffer.sampleRate,channels=buffer.numberOfChannels,sourceLength=Math.min(buffer.length,Math.floor(sr*60));
- const factor=Math.max(1,Math.floor(sr/12000)),analysisSr=sr/factor,n=Math.floor(sourceLength/factor);
+ const factor=Math.max(1,Math.floor(sr/8000)),analysisSr=sr/factor,n=Math.floor(sourceLength/factor);
  const mono=new Float32Array(n);
  for(let c=0;c<channels;c++){const d=buffer.getChannelData(c);for(let i=0;i<n;i++){let sum=0;for(let k=0;k<factor;k++)sum+=d[i*factor+k]||0;mono[i]+=sum/(factor*channels)}}
  const frameSize=Math.max(512,Math.round(analysisSr*.046)),hop=Math.max(128,Math.round(analysisSr*.02));
