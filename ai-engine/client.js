@@ -107,6 +107,60 @@ $('mobileExportBtn')?.addEventListener('click',async()=>{try{const b=state.proce
 $('mobileResetFx')?.addEventListener('click',()=>{for(const [id,val] of Object.entries({fxHighpass:35,fxLowpass:18000,fxEqFreq:2500,fxEqGain:0,fxThreshold:-18,fxRatio:3,fxReverb:0})){const el=$(id);if(el){el.value=val;const out=$(id+'Out');if(out)out.textContent=val+(id==='fxReverb'?'%':id==='fxEqGain'||id==='fxThreshold'?' dB':'' )}}set('mobileStatus','تنظیمات افکت بازنشانی شد')});
 for(const id of ['fxHighpass','fxLowpass','fxEqFreq','fxEqGain','fxThreshold','fxRatio','fxReverb'])$(id)?.addEventListener('input',e=>{const out=$(id+'Out');if(out)out.textContent=e.target.value+(id==='fxReverb'?'%':id==='fxEqGain'||id==='fxThreshold'?' dB':'');state.processed=null});
 
+let mobileRecorder=null,mobileRecordStream=null,mobileRecordChunks=[],mobileRecordedBlob=null,mobileRecordedBuffer=null,mobileRecordUrl=null;
+function setRecordStatus(message){set('mobileRecordStatus',message)}
+function refreshRecordButtons(recording=false,ready=!!mobileRecordedBlob){
+ const start=$('mobileRecordStartBtn'),stop=$('mobileRecordStopBtn');
+ if(start)start.disabled=recording;
+ if(stop)stop.disabled=!recording;
+ for(const id of ['mobileRecordPlayBtn','mobileRecordUseBtn','mobileRecordDownloadBtn','mobileRecordClearBtn']){const el=$(id);if(el)el.disabled=recording||!ready}
+}
+$('mobileRecordStartBtn')?.addEventListener('click',async()=>{
+ if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){setRecordStatus('ضبط در این مرورگر پشتیبانی نمی‌شود؛ از Chrome به‌روز و نشانی امن HTTPS استفاده کن.');return}
+ try{
+  mobileRecordStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+  mobileRecordChunks=[];
+  const mimeCandidates=['audio/webm;codecs=opus','audio/ogg;codecs=opus','audio/webm'];
+  const mimeType=mimeCandidates.find(type=>MediaRecorder.isTypeSupported?.(type));
+  mobileRecorder=mimeType?new MediaRecorder(mobileRecordStream,{mimeType}):new MediaRecorder(mobileRecordStream);
+  mobileRecorder.ondataavailable=event=>{if(event.data?.size)mobileRecordChunks.push(event.data)};
+  mobileRecorder.onerror=event=>setRecordStatus('خطای ضبط: '+(event.error?.message||'ضبط متوقف شد'));
+  mobileRecorder.onstop=async()=>{
+   try{
+    mobileRecordedBlob=new Blob(mobileRecordChunks,{type:mobileRecorder.mimeType||'audio/webm'});
+    if(!mobileRecordedBlob.size)throw new Error('صدایی دریافت نشد؛ ورودی میکروفون را بررسی کن.');
+    mobileRecordedBuffer=await audioContext().decodeAudioData(await mobileRecordedBlob.arrayBuffer());
+    if(mobileRecordUrl)URL.revokeObjectURL(mobileRecordUrl);
+    mobileRecordUrl=URL.createObjectURL(mobileRecordedBlob);
+    const player=$('mobileRecordPreview');if(player){player.src=mobileRecordUrl;player.hidden=false}
+    refreshRecordButtons(false,true);
+    setRecordStatus('ضبط آماده است · '+fmtTime(mobileRecordedBuffer.duration)+' · '+mobileRecordedBuffer.sampleRate+' Hz · می‌توانی پخش، ذخیره یا وارد تحلیل کنی.');
+   }catch(error){mobileRecordedBlob=null;mobileRecordedBuffer=null;refreshRecordButtons(false,false);setRecordStatus('خواندن ضبط ناموفق بود: '+error.message)}
+   finally{mobileRecordStream?.getTracks().forEach(track=>track.stop());mobileRecordStream=null;mobileRecorder=null}
+  };
+  mobileRecorder.start(250);refreshRecordButtons(true,false);setRecordStatus('در حال ضبط ورودی میکروفون… برای پایان، «توقف ضبط» را بزن.');
+ }catch(error){mobileRecordStream?.getTracks().forEach(track=>track.stop());mobileRecordStream=null;setRecordStatus('دسترسی به میکروفون برقرار نشد: '+(error.message||error.name)+' · مجوز میکروفون سایت را بررسی کن.')}
+});
+$('mobileRecordStopBtn')?.addEventListener('click',()=>{if(mobileRecorder?.state==='recording'){mobileRecorder.stop();setRecordStatus('در حال بستن و آماده‌سازی فایل ضبط‌شده…')}});
+$('mobileRecordPlayBtn')?.addEventListener('click',async()=>{if(!mobileRecordedBuffer)return;try{await audioContext().resume();preview(mobileRecordedBuffer)}catch(error){setRecordStatus('پخش ضبط ناموفق بود: '+error.message)}});
+$('mobileRecordUseBtn')?.addEventListener('click',()=>{
+ if(!mobileRecordedBlob||!mobileRecordedBuffer)return;
+ const ext=(mobileRecordedBlob.type||'').includes('ogg')?'ogg':'webm';
+ const file=new File([mobileRecordedBlob],'bokan-recording.'+ext,{type:mobileRecordedBlob.type||'audio/webm',lastModified:Date.now()});
+ state.file=file;state.buffer=mobileRecordedBuffer;state.processed=null;
+ set('mobileFileName',file.name+' · '+fmtTime(state.buffer.duration)+' · ضبط‌شده از ورودی میکروفون');
+ set('mobileStatus','صدای ضبط‌شده به‌عنوان فایل فعال انتخاب شد؛ آماده تحلیل و پردازش است.');
+ for(const id of ['mobileAnalyzeBtn','mobileProcessBtn','mobilePlayBtn','vocalAnalyzeBtn']){const el=$(id);if(el)el.disabled=false}
+ setRecordStatus('صدای ضبط‌شده وارد موتور تحلیل شد. اکنون تحلیل موسیقی یا تحلیل تخصصی وکال را اجرا کن.');
+});
+$('mobileRecordDownloadBtn')?.addEventListener('click',()=>{if(!mobileRecordedBlob)return;const ext=(mobileRecordedBlob.type||'').includes('ogg')?'ogg':'webm';download(mobileRecordedBlob,'bokan-voice-recording.'+ext);setRecordStatus('دانلود فایل ضبط‌شده آغاز شد.')});
+$('mobileRecordClearBtn')?.addEventListener('click',()=>{
+ mobileRecordedBlob=null;mobileRecordedBuffer=null;mobileRecordChunks=[];
+ if(mobileRecordUrl)URL.revokeObjectURL(mobileRecordUrl);mobileRecordUrl=null;
+ const player=$('mobileRecordPreview');if(player){player.pause();player.removeAttribute('src');player.load();player.hidden=true}
+ refreshRecordButtons(false,false);setRecordStatus('ضبط پاک شد؛ آماده ضبط تازه.');
+});
+
 const agentPersona='تو دستیار تخصصی BOKAN STUDIO هستی؛ شخصیت گفتاری زنانه، گرم و مخملی، کمی بازیگوش و باعشوه اما باهوش، سریع‌الانتقال، مسلط و حرفه‌ای در موسیقی. لحن دلنشین و باوقار باشد، نه لوس، اغراق‌آمیز یا کلیشه‌ای. در مباحث فنی دقیق، صریح و اهل توضیح روشن باش. ادعای اجرای قابلیتی که واقعاً در دسترس نیست نکن.';
 let agentVoice=null;
 function choosePersianVoice(){
@@ -165,6 +219,22 @@ async function agentRun(raw){
 window.BokanMobileAgent={run:agentRun,getStatus:()=>({file:state.file?.name||null,duration:state.buffer?.duration||null,processed:!!state.processed}),persona:agentPersona};
 $('mobileAgentForm')?.addEventListener('submit',async e=>{e.preventDefault();const input=$('mobileAgentInput'),value=input?.value||'';if(!value.trim())return;input.value='';try{await agentRun(value)}catch(err){agentSay('اجرای فرمان با خطا روبه‌رو شد: '+err.message,'agent-warning')}});
 document.querySelectorAll('[data-agent-command]').forEach(button=>button.addEventListener('click',async()=>{try{await agentRun(button.dataset.agentCommand)}catch(err){agentSay('خطا: '+err.message,'agent-warning')}}));
+
+
+let agentRecognition=null,agentListening=false;
+function setupAgentSpeechInput(){
+ const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
+ const button=$('agentMicBtn'),input=$('mobileAgentInput'),status=$('agentVoiceStatus');
+ if(!button)return;
+ if(!SpeechRecognition){button.disabled=true;button.title='تشخیص گفتار در این مرورگر پشتیبانی نمی‌شود';if(status)status.textContent+=' · ورودی صوتی در این مرورگر پشتیبانی نمی‌شود؛ از Chrome استفاده کن.';return}
+ agentRecognition=new SpeechRecognition();agentRecognition.lang='fa-IR';agentRecognition.continuous=false;agentRecognition.interimResults=false;agentRecognition.maxAlternatives=1;
+ agentRecognition.onstart=()=>{agentListening=true;button.textContent='■ توقف';button.classList.add('recording');if(status)status.textContent='در حال شنیدن فرمان فارسی…'};
+ agentRecognition.onresult=async event=>{const transcript=event.results?.[0]?.[0]?.transcript?.trim();if(!transcript)return;input.value=transcript;if(status)status.textContent='فرمان دریافت شد؛ در حال اجرا…';try{await agentRun(transcript)}catch(error){agentSay('اجرای فرمان صوتی ناموفق بود: '+error.message,'agent-warning')}};
+ agentRecognition.onerror=event=>{if(status)status.textContent=event.error==='not-allowed'?'دسترسی میکروفون داده نشد؛ مجوز سایت را در مرورگر فعال کن.':'خطای تشخیص گفتار: '+event.error};
+ agentRecognition.onend=()=>{agentListening=false;button.textContent='🎙 صحبت';button.classList.remove('recording');if(status&&status.textContent==='در حال شنیدن فرمان فارسی…')status.textContent='برای فرمان صوتی، دکمه صحبت را بزن.'};
+ button.addEventListener('click',()=>{if(agentListening){agentRecognition.stop();return}try{agentRecognition.start()}catch(error){if(status)status.textContent='میکروفون آماده نیست؛ دوباره تلاش کن.'}});
+}
+setupAgentSpeechInput();
 
 window.BokanAudioState={getBuffer:()=>state.buffer,getFile:()=>state.file};
 set('aiOverallStatus','پردازش محلی مرورگر');
