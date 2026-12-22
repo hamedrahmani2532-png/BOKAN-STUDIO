@@ -98,6 +98,24 @@ test('service worker cache lists existing local assets and a fresh version', () 
   assert.ok(sw.includes('res.ok'));
 });
 
+test('mobile studio agent UI and command execution are wired', () => {
+  const html = read('index.html');
+  const client = read('ai-engine/client.js');
+  const sw = read('sw.js');
+  for (const id of ['mobileAgentLog', 'mobileAgentForm', 'mobileAgentInput']) {
+    assert.ok(html.includes('id="' + id + '"'), 'missing agent UI ' + id);
+  }
+  for (const command of ['تحلیل فایل صوتی را', 'پردازش فعلی را', 'فایل را پخش کن', 'خروجی WAV بگیر']) {
+    assert.ok(html.includes(command), 'missing agent shortcut ' + command);
+  }
+  for (const capability of ['window.BokanMobileAgent', 'async function agentRun', 'await analyze()', 'await render()', 'bokan-agent-master.wav']) {
+    assert.ok(client.includes(capability), 'missing agent capability ' + capability);
+  }
+  assert.ok(client.includes('data-agent-command'));
+  assert.ok(!client.includes('fetch('), 'agent must not send user audio to a remote service');
+  assert.ok(sw.includes('./ai-engine/client.js'));
+});
+
 test('GitHub Pages workflow is preserved and a test workflow exists', () => {
   const pages = read('.github/workflows/pages.yml');
   assert.ok(pages.includes('actions/configure-pages@v5'));
