@@ -79,6 +79,20 @@ test('Persian assistant uses the local tiny-ava TTS worker with model attributio
   assert.ok(html.includes('https://huggingface.co/mehdi-hf/tiny-ava'));
 });
 
+test('Persian TTS can recover from worker, CDN, network, and audio-context failures',()=>{
+  const client=read('ai-engine/client.js');
+  const worker=read('ai-engine/tts-worker.js');
+  assert.ok(client.includes('function resetTinyAvaWorker'));
+  assert.ok(client.includes('agentTtsLoadTimer'));
+  assert.ok(client.includes("await agentTtsAudioContext.resume()"));
+  assert.ok(client.includes('worker.onmessageerror'));
+  assert.ok(worker.includes('ORT_CDN_CANDIDATES'));
+  assert.ok(worker.includes('unpkg.com/onnxruntime-web@1.20.1'));
+  assert.ok(worker.includes('new AbortController()'));
+  assert.ok(worker.includes('Retrying'));
+  assert.ok(!worker.includes('type: "chunk"'), 'unused duplicate audio chunks should not be transferred');
+});
+
 test('PWA manifest is valid and icons exist with correct formats', () => {
   const manifest = JSON.parse(read('manifest.webmanifest'));
   assert.equal(manifest.start_url.startsWith('./'), true);
