@@ -196,6 +196,8 @@ function agentSay(message,kind='agent-system'){
 function persianNumber(text){const map={'۰':'0','۱':'1','۲':'2','۳':'3','۴':'4','۵':'5','۶':'6','۷':'7','۸':'8','۹':'9','٫':'.','،':'.'};return Number(String(text).replace(/[۰-۹٫،]/g,c=>map[c]||c))}
 async function agentRun(raw){
  const q=String(raw||'').trim().toLowerCase();if(!q)return;
+ if(/افکت.?شناسی|شناخت افکت|تحلیل افکت|چه افکت/.test(q)){if(!hasFile){agentSay('برای افکت‌شناسی ابتدا فایل صوتی انتخاب کن.','agent-warning');return}if(!$('effectsAnalyzeBtn')){agentSay('پنل افکت‌شناسی هنوز بارگذاری نشده است.','agent-warning');return}$('effectsAnalyzeBtn').click();agentSay('تحلیل افکت‌ها آغاز شد؛ نتیجه در کارت افکت‌شناسی نمایش داده می‌شود.');return}
+ if(/آواشناسی|هجابندی|حرکت.?گذاری|تحلیل هجا/.test(q)){agentSay('متن را در کارت موتور آواشناسی وارد کن و گویش را مشخص کن؛ سپس تحلیل را اجرا کن.');$('phoneticsInput')?.focus();return}
  agentSay(q,'agent-user');
  const hasFile=!!state.buffer;
  const pct=q.match(/(?:ریورب|ریبرب|اکو|افکت)[^۰-۹0-9]{0,20}([۰-۹0-9]{1,2})\s*(?:درصد|٪|%)/);
@@ -245,6 +247,8 @@ agentQuickOpen?.addEventListener('click',()=>{
 });
 
 
+$('phoneticsAnalyzeBtn')?.addEventListener('click',()=>{try{const input=$('phoneticsInput')?.value||'';if(!input.trim()){set('phoneticsResult','ابتدا متن فارسی یا کوردی را وارد کن.');return}if(!window.BokanPhonetics)throw Error('موتور آواشناسی بارگذاری نشده است.');const result=window.BokanPhonetics.analyze(input,{dialect:$('phoneticsDialect')?.value||'auto'});set('phoneticsResult',window.BokanPhonetics.format(result))}catch(error){set('phoneticsResult','خطا: '+error.message)}});
+$('effectsAnalyzeBtn')?.addEventListener('click',()=>{try{if(!state.buffer)throw Error('ابتدا فایل صوتی را انتخاب کن.');if(!window.BokanEffectAnalysis)throw Error('موتور افکت‌شناسی بارگذاری نشده است.');set('effectsAnalysisResult','در حال تحلیل طیف، دینامیک و نشانه‌های زمانی...');const result=window.BokanEffectAnalysis.analyze(state.buffer);set('effectsAnalysisResult',window.BokanEffectAnalysis.format(result))}catch(error){set('effectsAnalysisResult','خطا: '+error.message)}});
 window.BokanAudioState={getBuffer:()=>state.buffer,getFile:()=>state.file};
 set('aiOverallStatus','پردازش محلی مرورگر');
 set('aiConnectionHint','بدون اتصال به رایانه، حساب ابری یا کلید API؛ فایل صوتی روی همین گوشی پردازش می‌شود.');
