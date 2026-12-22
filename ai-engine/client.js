@@ -198,7 +198,7 @@ async function agentRun(raw){
  const q=String(raw||'').trim().toLowerCase();if(!q)return;
  const hasFile=!!state.buffer;
  agentSay(q,'agent-user');
- const reasoning=window.BokanAgentCore?.understand(raw,{hasFile})||null;
+ const reasoning=window.BokanAgentCore?.understand(raw,{hasFile,buffer:state.buffer})||null;
  if(/افکت.?شناسی|شناخت افکت|تحلیل افکت|چه افکت/.test(q)){if(!hasFile){agentSay('برای افکت‌شناسی ابتدا فایل صوتی انتخاب کن.','agent-warning');return}if(!$('effectsAnalyzeBtn')){agentSay('پنل افکت‌شناسی هنوز بارگذاری نشده است.','agent-warning');return}$('effectsAnalyzeBtn').click();agentSay('تحلیل افکت‌ها آغاز شد؛ نتیجه در کارت افکت‌شناسی نمایش داده می‌شود.');return}
  if(/آواشناسی|هجابندی|حرکت.?گذاری|تحلیل هجا/.test(q)){agentSay('متن را در کارت موتور آواشناسی وارد کن و گویش را مشخص کن؛ سپس تحلیل را اجرا کن.');$('phoneticsInput')?.focus();return}
  const pct=q.match(/(?:ریورب|ریبرب|اکو|افکت)[^۰-۹0-9]{0,20}([۰-۹0-9]{1,2})\s*(?:درصد|٪|%)/);
