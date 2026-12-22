@@ -52,8 +52,9 @@ async def health():
             models = [m.get("name", "") for m in response.json().get("models", [])]
     except Exception:
         pass
+    model_ok = any(name == OLLAMA_MODEL or name.startswith(OLLAMA_MODEL + ":") for name in models)
     return {"service": APP_NAME, "status": "online", "engines": {
-        "assistant": {"available": ollama_ok, "runtime": "Ollama", "configured_model": OLLAMA_MODEL, "installed_models": models},
+        "assistant": {"available": ollama_ok and model_ok, "runtime_available": ollama_ok, "model_available": model_ok, "runtime": "Ollama", "configured_model": OLLAMA_MODEL, "installed_models": models},
         "analysis": {"available": True, "runtime": "librosa"},
         "separation": {"available": _tool_status("demucs"), "runtime": "Demucs"},
         "denoise": {"available": _denoise_available(), "runtime": "noisereduce"}},
@@ -81,7 +82,7 @@ async def assistant(req: AssistantRequest):
 
 @app.post("/api/analyze")
 async def analyze(file: UploadFile = File(...)):
-    data = await file.read()
+    data = await file.read(MAX_UPLOAD_BYTES + 1)
     _check_upload(data, file.filename or "audio.wav")
     suffix = Path(file.filename or "audio.wav").suffix or ".wav"
     with tempfile.TemporaryDirectory(prefix="bokan-analyze-") as temp_dir:
@@ -94,13 +95,15 @@ async def analyze(file: UploadFile = File(...)):
         if y.size < sr // 2:
             raise HTTPException(422, "برای تحلیل دقیق‌تر، فایل باید حداقل نیم ثانیه باشد.")
         tempo, _ = librosa.beat.beat_track(y=y, sr=sr)
-        chroma = librosa.feature.chroma_cqt(y=y, sr=sr)
+        chroma = librosa.feature.chroma_stft(y=y, sr=sr)
         pitch_class = np.mean(chroma, axis=1)
         names = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
         ranking = np.argsort(pitch_class)[::-1][:5]
         rms = librosa.feature.rms(y=y)[0]
+        tempo_values = np.asarray(tempo).reshape(-1)
+        estimated_bpm = float(tempo_values[0]) if tempo_values.size else 0.0
         return {"ok": True, "file": file.filename, "duration_seconds": round(float(len(y) / sr), 3),
-            "sample_rate": int(sr), "estimated_bpm": round(float(np.asarray(tempo).reshape(-1)[0]), 2),
+            "sample_rate": int(sr), "estimated_bpm": round(estimated_bpm, 2),
             "dominant_pitch_classes": [{"note": names[int(i)], "strength": round(float(pitch_class[i]), 4)} for i in ranking],
             "rms_mean": round(float(np.mean(rms)), 5), "peak": round(float(np.max(np.abs(y))), 5),
             "analysis_note": "Pitch-class ranking is a spectral estimate, not a definitive key or maqam detection."}
@@ -145,12 +148,11 @@ async def denoise(file: UploadFile = File(...)):
     _check_upload(data, file.filename or "audio.wav")
     suffix = Path(file.filename or "audio.wav").suffix or ".wav"
     with tempfile.TemporaryDirectory(prefix="bokan-denoise-") as temp_dir:
-        source = Path(temp_dir) / f"source{suffix}"; output = Path(temp_dir) / "denoised.wav"
+        source = Path(temp_dir) / f"source{suffix}"
         source.write_bytes(data)
         try:
             audio, sr = sf.read(source, always_2d=True, dtype="float32")
             cleaned = np.column_stack([nr.reduce_noise(y=audio[:, i], sr=sr, prop_decrease=0.85) for i in range(audio.shape[1])])
-            sf.write(output, cleaned, sr, subtype="PCM_24")
         except Exception as exc:
             raise HTTPException(422, f"کاهش نویز انجام نشد: {str(exc)[:300]}")
         result = io.BytesIO()
