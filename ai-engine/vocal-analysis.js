@@ -68,6 +68,25 @@ function analyze(buffer){
  return {duration:Math.min(buffer.duration,60),truncated:buffer.duration>60,sampleRate:sr,analysisSampleRate:analysisSr,frameCount:frames.length,voicedPct,confidence,medianHz:median(hzValues),minHz:hzValues.length?Math.min(...hzValues):0,maxHz:hzValues.length?Math.max(...hzValues):0,medianMidi:median(midiValues),notes,vibratoWindows:vibrato.length,vibratoRate:vibRate||0,vibratoDepth:vibDepth||0,frames};
 }
 function fmt(t){return String(Math.floor(t/60)).padStart(2,'0')+':'+(t%60).toFixed(2).padStart(5,'0')}
+function renderChart(a){
+ const svg=$('vocalPitchChart'),empty=$('vocalChartEmpty');
+ if(!svg||!a.frames.length){if(svg)svg.hidden=true;if(empty)empty.hidden=false;return}
+ const good=a.frames.filter(f=>f.midi!==null);
+ if(!good.length){svg.hidden=true;empty.hidden=false;empty.textContent='مسیر نت قابل نمایش نیست؛ نمونه واضح‌تری انتخاب کن.';return}
+ const min=Math.floor(Math.min(...good.map(f=>f.midi))-2),max=Math.ceil(Math.max(...good.map(f=>f.midi))+2);
+ const duration=Math.max(1,a.duration),scale=105,width=Math.max(900,Math.ceil(duration*scale)+72),height=310,left=58,right=18,top=24,plotBottom=206,laneY=244,laneH=27;
+ const x=t=>left+t*scale,y=m=>top+(max-m)/(Math.max(1,max-min))*(plotBottom-top);
+ const parts=[];parts.push('<rect width="'+width+'" height="'+height+'" fill="#080808"/>');
+ for(let p=min;p<=max;p++){const yy=y(p);parts.push('<line class="gridline" x1="'+left+'" y1="'+yy.toFixed(1)+'" x2="'+(width-right)+'" y2="'+yy.toFixed(1)+'"/>');if((p-min)%2===0)parts.push('<text x="'+(left-8)+'" y="'+(yy+4).toFixed(1)+'" text-anchor="end">'+noteName(p)+'</text>')}
+ const ticks=Math.max(1,Math.ceil(duration/5));for(let s=0;s<=ticks*5&&s<=duration+.01;s+=5){const xx=x(s);parts.push('<line class="gridline" x1="'+xx.toFixed(1)+'" y1="'+top+'" x2="'+xx.toFixed(1)+'" y2="'+(plotBottom+8)+'"/><text x="'+xx.toFixed(1)+'" y="222" text-anchor="middle">'+s+'s</text>')}
+ parts.push('<line class="axisline" x1="'+left+'" y1="'+top+'" x2="'+left+'" y2="'+(plotBottom+8)+'"/><text x="10" y="15">Pitch</text><text x="'+left+'" y="238">قطعه‌های نت</text>');
+ let d='',last=null;
+ for(const f of a.frames){if(f.midi===null){if(d){parts.push('<path class="pitch-line" d="'+d+'"/>');d=''}last=null;continue}const xx=x(f.time).toFixed(1),yy=y(f.midi).toFixed(1);if(!last||f.time-last>.055){if(d)parts.push('<path class="pitch-line" d="'+d+'"/>');d='M'+xx+' '+yy}else d+=' L'+xx+' '+yy;last=f.time}
+ if(d)parts.push('<path class="pitch-line" d="'+d+'"/>');
+ for(const n of a.notes){const xx=x(n.start),ww=Math.max(3,(n.end-n.start)*scale),yy=laneY;parts.push('<rect class="note-block" x="'+xx.toFixed(1)+'" y="'+yy+'" width="'+ww.toFixed(1)+'" height="'+laneH+'" rx="4"/>');if(ww>28)parts.push('<text class="note-label" x="'+(xx+ww/2).toFixed(1)+'" y="'+(yy+18)+'" text-anchor="middle">'+n.note+'</text>')}
+ parts.push('<text class="lane-label" x="'+left+'" y="294">خط قرمز: مسیر پیوسته زیر‌وبمی · نوارها: قطعه‌بندی تقریبی نت</text>');
+ svg.setAttribute('viewBox','0 0 '+width+' '+height);svg.setAttribute('width',width);svg.innerHTML=parts.join('');svg.hidden=false;empty.hidden=true;
+}
 function run(){
  const result=$('vocalAnalysisResult'),btn=$('vocalAnalyzeBtn');
  const buffer=window.BokanAudioState?.getBuffer?.();
@@ -92,12 +111,13 @@ function run(){
    lines.push('','محدودیت: این تحلیل‌گر از خود فایل میکس‌شده F0 را تخمین می‌زند؛ جداسازی منبع ندارد. سازهای ملودیک، هارمونی و نویز می‌توانند نتیجه را منحرف کنند. ویبره فقط تخمین اولیه است، نه تشخیص قطعی تکنیک خواننده.');
    result.textContent=lines.join('\n');
    result.dataset.frames=JSON.stringify(a.frames.map(f=>({t:+f.time.toFixed(3),m:f.midi===null?null:+f.midi.toFixed(2),c:+f.confidence.toFixed(2)})));
+   renderChart(a);
   }catch(e){result.textContent='خطا در تحلیل: '+e.message}
   finally{btn.disabled=false}
  },30);
 }
 $('vocalAnalyzeBtn')?.addEventListener('click',run);
-$('vocalClearBtn')?.addEventListener('click',()=>{$('vocalAnalysisResult').textContent='نتیجه تحلیل پاک شد.';delete $('vocalAnalysisResult').dataset.frames});
+$('vocalClearBtn')?.addEventListener('click',()=>{$('vocalAnalysisResult').textContent='نتیجه تحلیل پاک شد.';delete $('vocalAnalysisResult').dataset.frames;if($('vocalPitchChart'))$('vocalPitchChart').hidden=true;if($('vocalChartEmpty')){$('vocalChartEmpty').hidden=false;$('vocalChartEmpty').textContent='پس از تحلیل، منحنی زیر‌وبمی و جایگاه نت‌ها اینجا نمایش داده می‌شود.'}});
 document.addEventListener('change',e=>{if(e.target?.id==='mobileAudioFile')$('vocalAnalyzeBtn').disabled=!e.target.files?.length});
 window.BokanVocalAnalysis={analyze};
 })();
