@@ -293,6 +293,43 @@ function speechErrorMessage(code){
  };
  return messages[code]||('خطای تشخیص گفتار: '+(code||'نامشخص'));
 }
+async function testAgentMicrophone(){
+ const button=$('agentMicTestBtn'),meter=$('agentMicMeter'),status=$('agentVoiceStatus');
+ if(!navigator.mediaDevices?.getUserMedia){if(meter)meter.textContent='دسترسی آزمایش میکروفون در این مرورگر موجود نیست؛ از HTTPS و مرورگر به‌روز استفاده کن.';return}
+ if(button)button.disabled=true;
+ let stream=null,ctx=null,raf=0;
+ try{
+  if(meter)meter.textContent='در حال اتصال به میکروفون… پنج ثانیه صحبت کن.';
+  stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:1},video:false});
+  const AudioContextClass=window.AudioContext||window.webkitAudioContext;
+  if(!AudioContextClass)throw new Error('تحلیل سطح ورودی صدا در این مرورگر پشتیبانی نمی‌شود.');
+  ctx=new AudioContextClass();await ctx.resume();
+  const source=ctx.createMediaStreamSource(stream),analyser=ctx.createAnalyser();
+  analyser.fftSize=1024;source.connect(analyser);
+  const samples=new Uint8Array(analyser.fftSize),started=performance.now();
+  let peak=0;
+  const tick=()=>{
+   analyser.getByteTimeDomainData(samples);
+   let sum=0;for(let i=0;i<samples.length;i++){const v=(samples[i]-128)/128;sum+=v*v}
+   const rms=Math.sqrt(sum/samples.length),level=Math.min(100,Math.round(rms*260));
+   peak=Math.max(peak,level);
+   if(meter)meter.textContent='سطح صدای ورودی: '+level+'٪ · بیشینه: '+peak+'٪ · '+(level<4?'ورودی خیلی ضعیف؛ نزدیک‌تر صحبت کن و بررسی کن میکروفون پوشیده نباشد.':level<13?'ورودی دریافت می‌شود؛ کمی واضح‌تر و نزدیک‌تر صحبت کن.':level<65?'سطح ورودی مناسب است؛ میکروفون صدایت را دریافت می‌کند.':'ورودی بسیار بلند است؛ کمی فاصله بگیر.');
+   if(performance.now()-started<5000)raf=requestAnimationFrame(tick);
+   else if(meter)meter.textContent+=' آزمایش تمام شد.';
+  };
+  tick();
+  await new Promise(resolve=>window.setTimeout(resolve,5100));
+  if(status)status.textContent='آزمایش سطح میکروفون انجام شد. تشخیص گفتار همچنان به پشتیبانی سرویس مرورگر وابسته است.';
+ }catch(error){
+  if(meter)meter.textContent='آزمایش میکروفون ناموفق بود: '+(error.name==='NotAllowedError'?'مجوز میکروفون داده نشده است.':error.message||error.name);
+ }finally{
+  if(raf)cancelAnimationFrame(raf);
+  stream?.getTracks().forEach(track=>track.stop());
+  if(ctx)try{await ctx.close()}catch{}
+  if(button)button.disabled=false;
+ }
+}
+$('agentMicTestBtn')?.addEventListener('click',testAgentMicrophone);
 function setupAgentSpeechInput(){
  const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
  const button=$('agentMicBtn'),input=$('mobileAgentInput'),status=$('agentVoiceStatus');
