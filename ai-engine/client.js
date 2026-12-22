@@ -181,7 +181,8 @@ function setupAgentSpeechInput(){
  button.addEventListener('click',()=>{if(agentListening){agentRecognition.stop();return}try{agentRecognition.start()}catch(error){if(status)status.textContent='میکروفون آماده نیست؛ دوباره تلاش کن.'}});
 }
 setupAgentSpeechInput();
-\nwindow.BokanAudioState={getBuffer:()=>state.buffer,getFile:()=>state.file};
+
+window.BokanAudioState={getBuffer:()=>state.buffer,getFile:()=>state.file};
 set('aiOverallStatus','پردازش محلی مرورگر');
 set('aiConnectionHint','بدون اتصال به رایانه، حساب ابری یا کلید API؛ فایل صوتی روی همین گوشی پردازش می‌شود.');
 set('aiEngineNotes','هسته پردازش موبایل فعال است. این نسخه تحلیل و افکت‌های پایه را در مرورگر اجرا می‌کند؛ جداسازی Stem و تولید مولد موسیقی هنوز فعال نیستند.');
