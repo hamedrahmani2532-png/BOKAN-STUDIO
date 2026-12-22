@@ -74,7 +74,10 @@ test('Persian assistant uses the local tiny-ava TTS worker with model attributio
   assert.ok(exists('ai-engine/tts-worker.js'));
   assert.ok(client.includes("new Worker('./ai-engine/tts-worker.js')"));
   assert.ok(client.includes("if(String(lang).startsWith('fa'))"));
-  assert.ok(worker.includes('https://huggingface.co/mehdi-hf/tiny-ava/resolve/main/models/v2/tiny-ava-v2.onnx'));
+  assert.ok(worker.includes('https://huggingface.co/mehdi-hf/tiny-ava/resolve/main/onnx/tiny-ava-v2.onnx'));
+  assert.ok(worker.includes('https://raw.githubusercontent.com/mallah yari/tiny-ava/188fd27c7df8a3672f06ccc172885916256b87e6/demo/assets/g2p/g2p_encoder.onnx'.replace('mallah yari','mallahyari')));
+  assert.ok(worker.includes('https://raw.githubusercontent.com/mallah yari/tiny-ava/188fd27c7df8a3672f06ccc172885916256b87e6/demo/assets/g2p/g2p_decoder.onnx'.replace('mallah yari','mallahyari')));
+  assert.ok(!worker.includes('huggingface.co/mehdi-hf/tiny-ava/resolve/main/demo/assets/g2p'));
   assert.ok(sw.includes("'./ai-engine/tts-worker.js'"));
   assert.ok(html.includes('https://huggingface.co/mehdi-hf/tiny-ava'));
 });
