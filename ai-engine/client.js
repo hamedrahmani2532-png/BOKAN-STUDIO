@@ -182,7 +182,7 @@ const agentPersona=window.BokanPersona?.voicePersona||'تو دستیار حرف�
   const utter=new SpeechSynthesisUtterance(text);utter.lang=lang;
   agentVoice=chooseAgentVoice(lang);if(agentVoice)utter.voice=agentVoice;
   utter.rate=clamp(Number($('agentVoiceRate')?.value||.92),.75,1.1);
-  utter.pitch=clamp(Number($('agentVoicePitch')?.value||1.08),.85,1.25);utter.volume=1;
+  utter.pitch=clamp(Number($('agentVoicePitch')?.value||1.08),.85,1.25);utter.volume=clamp(Number($('agentVoiceVolume')?.value??1),0,1);
   utter.onstart=()=>{if(status)status.textContent='صدای دستیار فعال است · '+languageLabel(lang)+(agentVoice?' · '+agentVoice.name:' · صدای پیش‌فرض دستگاه')};
   utter.onend=()=>{if(status)status.textContent='پاسخ صوتی پخش شد.'};
   utter.onerror=event=>{if(status)status.textContent='پخش گفتار ناموفق بود: '+(event.error||'خطای موتور گفتار')+'؛ متن پاسخ در دسترس است.'};
@@ -203,6 +203,7 @@ const agentPersona=window.BokanPersona?.voicePersona||'تو دستیار حرف�
  $('agentVoiceEnabled')?.addEventListener('change',()=>{if(!$('agentVoiceEnabled').checked&&'speechSynthesis' in window){window.speechSynthesis.cancel();if($('agentVoiceStatus'))$('agentVoiceStatus').textContent='پاسخ صوتی خاموش شد.'}else{refreshAgentVoiceStatus();sayAgentText('سلام. صدای دستیار BOKAN فعال است.')}});
  $('agentVoiceTestBtn')?.addEventListener('click',()=>sayAgentText('سلام. این یک آزمایش صدای دستیار بوکان است. اگر این جمله را می‌شنوی، خروجی صوتی فعال است.'));
  for(const [id,out] of [['agentVoiceRate','agentVoiceRateOut'],['agentVoicePitch','agentVoicePitchOut']])$(id)?.addEventListener('input',e=>{set(out,Number(e.target.value).toFixed(2))});
+ $('agentVoiceVolume')?.addEventListener('input',e=>set('agentVoiceVolumeOut',Math.round(Number(e.target.value)*100)+'%'));
  function agentSay(message,kind='agent-system'){
  const log=$('mobileAgentLog');if(!log)return;
  const item=document.createElement('div');item.className='agent-message '+kind;item.textContent=message;log.appendChild(item);log.scrollTop=log.scrollHeight;if(kind!=='agent-user'&&kind!=='agent-warning')sayAgentText(message);
