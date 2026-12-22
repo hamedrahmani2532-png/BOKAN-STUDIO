@@ -14,7 +14,7 @@ OLLAMA_URL = os.getenv("BOKAN_OLLAMA_URL", "http://127.0.0.1:11434")
 OLLAMA_MODEL = os.getenv("BOKAN_OLLAMA_MODEL", "qwen2.5:7b-instruct")
 MAX_UPLOAD_MB = int(os.getenv("BOKAN_MAX_UPLOAD_MB", "150"))
 MAX_UPLOAD_BYTES = MAX_UPLOAD_MB * 1024 * 1024
-ALLOWED_ORIGINS = [x.strip() for x in os.getenv("BOKAN_CORS_ORIGINS", "http://localhost:8000,http://127.0.0.1:8000").split(",") if x.strip()]
+ALLOWED_ORIGINS = [x.strip() for x in os.getenv("BOKAN_CORS_ORIGINS", "https://hamedrahmani2532-png.github.io,http://localhost:8000,http://127.0.0.1:8000").split(",") if x.strip()]
 app = FastAPI(title=APP_NAME, version="0.1.0", description="Optional, locally hosted engines for BOKAN STUDIO.")
 app.add_middleware(CORSMiddleware, allow_origins=ALLOWED_ORIGINS, allow_credentials=False, allow_methods=["GET", "POST"], allow_headers=["*"])
 
