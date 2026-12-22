@@ -73,14 +73,30 @@ function parseReply(raw){
   return {route:'chat',reply:reply||'متوجه شدم. کمی دقیق‌تر توضیح بده.'};
  }catch(_){return {route:'chat',reply:clean.slice(0,1800)}}
 }
-async function interpret(message,context={}){
- if(!ready||!engine)throw Error('مغز هوشمند هنوز بارگذاری نشده است.');
- const system=window.BokanPersona?.systemPrompt||'تو دستیار گفت‌وگویی BOKAN STUDIO هستی؛ ابتدا مکالمه را بفهم، در ابهام سؤال بپرس و فقط فرمان‌های مجاز را اجرا کن.';
- const user='وضعیت کوتاه استودیو: '+JSON.stringify(context)+'\nپیام کاربر: '+String(message).slice(0,1800)+'\nپاسخ را طبیعی و فارسی بنویس. خروجی را به شکل یک شیء JSON بده: {\"reply\":\"متن طبیعی پاسخ\",\"command\":null}. فقط اگر کاربر صریحاً فرمان اجرایی داده، command را یکی از فرمان‌های مجاز قرار بده؛ در غیر این صورت null باشد. برای set_reverb مقدار عددی value را هم اضافه کن. سلام، احوالپرسی، پرسش توانایی و سؤال نظری هرگز فرمان نیستند.';
- const result=await engine.chat.completions.create({messages:[{role:'system',content:system},{role:'user',content:user}],temperature:0.45,top_p:0.8,max_tokens:384,extra_body:{enable_thinking:false}});
- return parseReply(result.choices?.[0]?.message?.content||'');
+const HISTORY_KEY='bokan.assistant.conversation.v2';
+const MAX_HISTORY_MESSAGES=16;
+function readHistory(){
+ try{const value=JSON.parse(sessionStorage.getItem(HISTORY_KEY)||'[]');return Array.isArray(value)?value.filter(x=>x&&['user','assistant'].includes(x.role)&&typeof x.content==='string').slice(-MAX_HISTORY_MESSAGES):[]}catch{return []}
 }
-const api={initialize,interpret,isReady:()=>ready,getStatus:()=>({...state}),stop(){if(engine?.interruptGenerate)engine.interruptGenerate()}};
+function writeHistory(history){try{sessionStorage.setItem(HISTORY_KEY,JSON.stringify(history.slice(-MAX_HISTORY_MESSAGES)))}catch{}}
+function clearHistory(){try{sessionStorage.removeItem(HISTORY_KEY)}catch{}}
+async function interpret(message,context={}){
+ if(!ready||!engine)throw Error('مغز هوشمند هنوز بارگیری نشده است؛ برای جلوگیری از پاسخ ساختگی، مکالمه اجرا نشد.');
+ const text=String(message??'').trim().slice(0,1800);
+ if(!text)throw Error('پیام خالی است.');
+ const system=(window.BokanPersona?.systemPrompt||'تو دستیار گفت‌وگویی BOKAN STUDIO هستی؛ ابتدا مکالمه را بفهم، در ابهام سؤال بپرس و فقط فرمان‌های مجاز را اجرا کن.')
+ +'\\n\\nقواعد پیوستگی مکالمه: تاریخچه پیام‌های قبلی را بخشی از همین گفت‌وگو بدان. ضمیرها و اشاره‌هایی مثل «همان»، «این»، «قبلی»، «ادامه بده» و اصلاح‌های کاربر را با نزدیک‌ترین موضوع مرتبط تفسیر کن. اطلاعاتی را که کاربر قبلاً داده بی‌دلیل دوباره نپرس. اگر مرجع واقعاً مبهم است فقط یک سؤال مشخص بپرس. پاسخ‌های قبلی خودت را بی‌دلیل تکرار نکن؛ اگر کاربر گفت پاسخ تکراری است، زاویه پاسخ را عوض کن و مستقیم به نکته حل‌نشده بپرداز. ادعای اجرای ابزار یا تغییر فایل نکن مگر اجرای واقعی آن تأیید شده باشد. فقط به آخرین پیام کاربر پاسخ بده.';
+ const history=readHistory();
+ const user='وضعیت فعلی استودیو (زمینه اجرایی): '+JSON.stringify(context)+'\\nپیام جدید کاربر: '+text+'\\nخروجی دقیقاً یک شیء JSON باشد: {"reply":"پاسخ طبیعی فارسی","command":null}. command فقط برای فرمان اجرایی صریح در همین پیام جدید مجاز است؛ در غیر این صورت null. فرمان‌های مجاز را از دستور سیستم رعایت کن.';
+ const messages=[{role:'system',content:system},...history,{role:'user',content:user}];
+ const result=await engine.chat.completions.create({messages,temperature:0.62,top_p:0.88,max_tokens:512,frequency_penalty:0.25,extra_body:{enable_thinking:false}});
+ const parsed=parseReply(result.choices?.[0]?.message?.content||'');
+ const reply=String(parsed.reply||'').trim();
+ if(!reply)throw Error('مدل پاسخ قابل نمایش تولید نکرد؛ پیام در تاریخچه ثبت نشد.');
+ writeHistory([...history,{role:'user',content:text},{role:'assistant',content:reply}]);
+ return {...parsed,reply};
+}
+const api={initialize,interpret,clearHistory,isReady:()=>ready,getStatus:()=>({...state}),stop(){if(engine?.interruptGenerate)engine.interruptGenerate()}};
 window.BokanLocalBrain=api;
 $('bokanBrainLoad')?.addEventListener('click',()=>initialize().catch(()=>{}));
 status('مغز هوشمند هنوز بارگیری نشده است. برای دریافت اولیه مدل به اینترنت و فضای ذخیره‌سازی نیاز است.');
