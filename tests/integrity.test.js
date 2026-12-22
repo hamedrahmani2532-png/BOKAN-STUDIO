@@ -57,11 +57,26 @@ test('all local asset references are relative for /BOKAN-STUDIO/ hosting', () =>
   for (const m of html.matchAll(/(?:src|href)="([^"]+)"/g)) {
     const value = m[1];
     assert.ok(!value.startsWith('/'), `absolute path is not allowed: ${value}`);
-    assert.ok(!/^https?:\/\//.test(value), `unexpected external reference: ${value}`);
-    if (!value.startsWith('#')) assert.ok(exists(value), `missing file: ${value}`);
+    const approvedExternal = new Set(['https://huggingface.co/mehdi-hf/tiny-ava']);
+    assert.ok(!/^https?:\/\//.test(value) || approvedExternal.has(value), `unexpected external reference: ${value}`);
+    if (!value.startsWith('#') && !approvedExternal.has(value)) assert.ok(exists(value), `missing file: ${value}`);
   }
   assert.ok(!read('sitemap.xml').includes('YOUR-DOMAIN'));
   assert.ok(read('sitemap.xml').includes('https://hamedrahmani2532-png.github.io/BOKAN-STUDIO/'));
+});
+
+
+test('Persian assistant uses the local tiny-ava TTS worker with model attribution', () => {
+  const html = read('index.html');
+  const client = read('ai-engine/client.js');
+  const worker = read('ai-engine/tts-worker.js');
+  const sw = read('sw.js');
+  assert.ok(exists('ai-engine/tts-worker.js'));
+  assert.ok(client.includes("new Worker('./ai-engine/tts-worker.js')"));
+  assert.ok(client.includes("if(String(lang).startsWith('fa'))"));
+  assert.ok(worker.includes('https://huggingface.co/mehdi-hf/tiny-ava/resolve/main/models/v2/tiny-ava-v2.onnx'));
+  assert.ok(sw.includes("'./ai-engine/tts-worker.js'"));
+  assert.ok(html.includes('https://huggingface.co/mehdi-hf/tiny-ava'));
 });
 
 test('PWA manifest is valid and icons exist with correct formats', () => {
