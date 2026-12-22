@@ -11,9 +11,9 @@ async function decodeVideoAudio(file){
  const ctx=audioContext();
  if(!window.MediaRecorder||!ctx.createMediaStreamDestination)throw Error('استخراج صدای ویدیو در این مرورگر پشتیبانی نمی‌شود؛ فایل صوتی را جداگانه انتخاب کن.');
  const url=URL.createObjectURL(file),video=document.createElement('video');
- video.preload='auto';video.playsInline=true;video.muted=false;video.src=url;
+ video.preload='auto';video.playsInline=true;video.muted=false;
  try{
-  await waitMedia(video,'loadedmetadata');
+  const metadataReady=waitMedia(video,'loadedmetadata');video.src=url;video.load();await metadataReady;
   if(!Number.isFinite(video.duration)||video.duration<=0)throw Error('مدت ویدیو قابل تشخیص نیست.');
   const source=ctx.createMediaElementSource(video),dest=ctx.createMediaStreamDestination();
   source.connect(dest);
