@@ -204,11 +204,28 @@ async function agentRun(raw,options={}){
  const hasFile=!!state.buffer;
  if(!options.hideUser)agentSay(raw,'agent-user');
  const reasoning=window.BokanAgentCore?.understand(raw,{hasFile})||null;
- if(reasoning?.intent==='conversation'){agentSay(reasoning.reply||window.BokanAgentCore.format(reasoning));return}
+ if(reasoning?.intent==='conversation'&&Number(reasoning.confidence||0)>=0.9){agentSay(reasoning.reply||window.BokanAgentCore.format(reasoning));return}
  if(!options.skipBrain&&window.BokanLocalBrain?.isReady()){
   try{
    const intent=await window.BokanLocalBrain.interpret(raw,{hasFile,fileName:state.file?.name||null,duration:state.buffer?.duration||null});
    if(intent.route==='command'){
+    const explicit={
+     analyze:/(?:تحلیل|آنالیز|بررسی).{0,24}(?:فایل|صدا|موسیقی|وکال)|(?:فایل|صدا|موسیقی|وکال).{0,24}(?:تحلیل|آنالیز|بررسی)/u,
+     effects:/(?:تحلیل|بررسی|شناخت).{0,20}افکت|افکت.?شناسی/u,
+     phonetics:/آواشناسی|هجابندی|حرکت.?گذاری|اعراب.?گذاری|تلفظ/u,
+     open_composer:/(?:باز کن|برو|ورود).{0,20}(?:آهنگ.?ساز|ملودی|کمپوزر)|(?:آهنگ.?ساز|کمپوزر).{0,20}(?:باز کن|برو)/u,
+     open_projects:/(?:باز کن|برو|ورود).{0,20}پروژه|پروژه.{0,20}(?:باز کن|برو)/u,
+     open_library:/(?:باز کن|برو|ورود).{0,20}(?:کتابخانه|دانشنامه)|(?:کتابخانه|دانشنامه).{0,20}(?:باز کن|برو)/u,
+     choose_file:/(?:انتخاب|بارگذار).{0,20}فایل|فایل.{0,20}(?:انتخاب|بارگذار)/u,
+     set_reverb:/ریورب|ریبرب/u,
+     reset_fx:/بازنشانی|ریست.{0,12}افکت/u,
+     render:/پردازش|رندر|اعمال افکت/u,
+     play:/پخش|گوش بده|بشنو/u,
+     export_wav:/خروجی|دانلود|ذخیره|wav/u,
+     status:/وضعیت|فایل فعلی|چه فایلی/u,
+     help:/راهنما|کمک|چه قابلیت|چه کار/u
+    };
+    if(!explicit[intent.command]?.test(raw)){if(intent.reply)agentSay(intent.reply);else if(reasoning)agentSay(window.BokanAgentCore.format(reasoning));return}
     const commands={analyze:'فایل صوتی را تحلیل کن',effects:'افکت‌شناسی فایل',phonetics:'تحلیل آواشناسی',open_composer:'برو به آهنگ‌ساز',open_projects:'برو به پروژه‌ها',open_library:'برو به کتابخانه',choose_file:'فایل را انتخاب کن',set_reverb:'ریورب را روی '+intent.value+' درصد تنظیم کن',reset_fx:'افکت‌ها را بازنشانی کن',render:'پردازش را اجرا کن',play:'فایل را پخش کن',export_wav:'خروجی WAV بگیر',status:'وضعیت فایل فعلی را بگو',help:'راهنما'};
     const normalized=commands[intent.command];
     if(normalized){await agentRun(normalized,{skipBrain:true,hideUser:true});return}
