@@ -186,7 +186,7 @@ test('BOKAN owner persona is loaded before the assistant and cached by the servi
   assert.ok(personaAt>=0 && personaAt<coreAt && coreAt<brainAt);
   assert.ok(sw.includes("'./ai-engine/persona.js'"));
   assert.ok(persona.includes("name:'رحمانی'"));
-  assert.ok(persona.includes('مالک و مرجع نهایی تصمیم‌گیری'));
+  assert.ok(persona.includes('رحمانی صاحب اختیار و مرجع نهایی تصمیم‌گیری'));
   assert.ok(brain.includes('window.BokanPersona?.systemPrompt'));
 });
 
