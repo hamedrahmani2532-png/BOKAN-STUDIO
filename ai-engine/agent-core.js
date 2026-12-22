@@ -118,5 +118,23 @@ function format(d){
  a.push('مرز اجرایی: این هسته درخواست را تحلیل و طرح می‌سازد؛ تولید کامل موسیقی/صدای انسانی و جداسازی Stem هنوز در موتور فعلی فعال نیستند.');
  return a.join('\n\n')
 }
-(typeof window!=='undefined'?window:globalThis).BokanAgentCore={version:'0.1.0',understand,format};
+function route(raw,ctx={}){
+ const s=norm(raw),social=classifyConversation(s);
+ if(social)return {route:'chat',confidence:0.99,reply:social,invokeModel:false};
+ const commands=[
+  /(?:تحلیل|آنالیز|بررسی).{0,24}(?:فایل|صدا|موسیقی|وکال)|(?:فایل|صدا|موسیقی|وکال).{0,24}(?:تحلیل|آنالیز|بررسی)/u,
+  /(?:افکت.?شناسی|شناخت افکت|تحلیل افکت|چه افکتی)/u,
+  /(?:آواشناسی|هجابندی|حرکت.?گذاری|اعراب.?گذاری|تلفظ)/u,
+  /(?:برو|باز کن|وارد شو).{0,20}(?:آهنگ.?ساز|ملودی|کمپوزر|پروژه|کتابخانه|دانشنامه)/u,
+  /(?:انتخاب|بارگذار).{0,20}فایل|فایل.{0,20}(?:انتخاب|بارگذار)/u,
+  /(?:ریورب|ریبرب).{0,20}(?:صفر|خاموش|[0-9۰-۹]{1,2}\s*(?:درصد|٪|%))/u,
+  /(?:پردازش|رندر|اعمال افکت).{0,12}(?:اجرا|کن|بده)|(?:اجرا|کن|بده).{0,12}(?:پردازش|رندر)/u,
+  /(?:فایل را )?(?:پخش کن|گوش بده|بشنو)|خروجی.{0,12}(?:wav|بگیر)|(?:وضعیت|فایل فعلی) را بگو/u,
+  /(?:برایم|برام)?\s*(?:یک\s+)?(?:آهنگ|قطعه|ملودی|موسیقی)\s+(?:خوب\s+)?بساز/u
+ ];
+ if(commands.some(pattern=>pattern.test(s)))return {route:'command',confidence:0.94,invokeModel:false,intent:understand(raw,ctx).intent};
+ const question=/[؟?]|^(?:چرا|چطور|چگونه|چیست|یعنی|آیا|میشه|می‌شه|می‌توانی|میتونی|می تونی|چه کسی|کی هستی|چه کار)/u.test(s);
+ return {route:question?'chat':'ambiguous',confidence:question?0.68:0.38,invokeModel:true,reply:question?'برای پاسخ دقیق‌تر، درخواست را بررسی می‌کنم.':'منظورت را کامل نگرفتم؛ لطفاً کمی روشن‌تر بگو.'};
+}
+(typeof window!=='undefined'?window:globalThis).BokanAgentCore={version:'0.2.0',understand,route,format};
 })();
