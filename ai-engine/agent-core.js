@@ -71,7 +71,8 @@ function understand(raw,ctx={}){
  const conversationalReply=classifyConversation(s);
  if(conversationalReply)return {text:s,intent:'conversation',confidence:0.99,hasFile:!!ctx.hasFile,needsFile:false,reply:conversationalReply,bpm:null,reverb:null,styles:[],roles:[],mood:[],energy:'unspecified',vocal:'unspecified',conflicts:[],relationships:[],options:[],critique:[],plan:[],missing:[]};
  const rank=INTENTS.map(([id,terms,needsFile])=>({id,score:terms.reduce((n,t)=>n+(s.includes(norm(t))?1:0),0),needsFile:!!needsFile})).filter(x=>x.score).sort((a,b)=>b.score-a.score);
- const intent=rank[0]||{id:'creative_brief',score:0,needsFile:false};
+ const intent=rank[0]||{id:(has(s,['ایده','ساختار','طرح موسیقی','پیشنهاد موسیقی','تنظیم موسیقی'])?'creative_brief':'conversation'),score:0,needsFile:false};
+ if(intent.id==='conversation')return {text:s,intent:'conversation',confidence:0.42,hasFile:!!ctx.hasFile,needsFile:false,reply:'منظورت را کامل نگرفتم. درباره خود استودیو صحبت می‌کنی یا درخواست موسیقایی داری؟',bpm:null,reverb:null,styles:[],roles:[],mood:[],energy:'unspecified',vocal:'unspecified',conflicts:[],relationships:[],options:[],critique:[],plan:[],missing:[]};
  const styles=detect(s,STYLES),roles=detect(s,ROLES),mood=[];
  if(has(s,['غمگین','اندوهگین','حزین']))mood.push('melancholic');
  if(has(s,['شاد','امیدوار','روشن']))mood.push('uplifting');
@@ -98,6 +99,7 @@ function understand(raw,ctx={}){
  return d
 }
 function format(d){
+ if(d.intent==='conversation')return d.reply;
  const labels={analyze_audio:'تحلیل موسیقی',analyze_effects:'تحلیل افکت',analyze_vocal:'تحلیل وکال',phonetics:'آواشناسی',play_audio:'پخش',render_audio:'پردازش',export_audio:'خروجی',set_reverb:'تنظیم ریورب',set_eq:'تنظیم EQ',create_music:'طراحی موسیقی',explain:'تحلیل/توضیح',creative_brief:'طراحی ایده'};
  const a=['برداشت از درخواست: '+(labels[d.intent]||'درخواست موسیقایی')+' · اطمینان '+Math.round(d.confidence*100)+'٪'];
  if(d.bpm)a.push('تمپوی درخواستی: '+d.bpm+' BPM');if(d.reverb!==null)a.push('ریورب درخواستی: '+d.reverb+'٪');
