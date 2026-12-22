@@ -81,9 +81,37 @@ $('mobileExportBtn')?.addEventListener('click',async()=>{try{const b=state.proce
 $('mobileResetFx')?.addEventListener('click',()=>{for(const [id,val] of Object.entries({fxHighpass:35,fxLowpass:18000,fxEqFreq:2500,fxEqGain:0,fxThreshold:-18,fxRatio:3,fxReverb:0})){const el=$(id);if(el){el.value=val;const out=$(id+'Out');if(out)out.textContent=val+(id==='fxReverb'?'%':id==='fxEqGain'||id==='fxThreshold'?' dB':'' )}}set('mobileStatus','تنظیمات افکت بازنشانی شد')});
 for(const id of ['fxHighpass','fxLowpass','fxEqFreq','fxEqGain','fxThreshold','fxRatio','fxReverb'])$(id)?.addEventListener('input',e=>{const out=$(id+'Out');if(out)out.textContent=e.target.value+(id==='fxReverb'?'%':id==='fxEqGain'||id==='fxThreshold'?' dB':'');state.processed=null});
 
+const agentPersona='تو دستیار تخصصی BOKAN STUDIO هستی؛ شخصیت گفتاری زنانه، گرم و مخملی، کمی بازیگوش و باعشوه اما باهوش، سریع‌الانتقال، مسلط و حرفه‌ای در موسیقی. لحن دلنشین و باوقار باشد، نه لوس، اغراق‌آمیز یا کلیشه‌ای. در مباحث فنی دقیق، صریح و اهل توضیح روشن باش. ادعای اجرای قابلیتی که واقعاً در دسترس نیست نکن.';
+let agentVoice=null;
+function choosePersianVoice(){
+ if(!('speechSynthesis' in window))return null;
+ const voices=window.speechSynthesis.getVoices()||[];
+ const fa=voices.filter(v=>/^fa(?:-|_)/i.test(v.lang)||/persian|فارسی/i.test(v.name));
+ if(!fa.length)return null;
+ return fa.find(v=>/female|woman|zira|sara|samantha|natural|premium|ava/i.test(v.name))||fa[0];
+}
+function sayAgentText(message){
+ if(!$('agentVoiceEnabled')?.checked||!('speechSynthesis' in window)||!window.SpeechSynthesisUtterance)return;
+ const text=String(message||'').replace(/[\u{1F300}-\u{1FAFF}]/gu,'').slice(0,700);
+ if(!text)return;
+ window.speechSynthesis.cancel();
+ const utter=new SpeechSynthesisUtterance(text);utter.lang='fa-IR';
+ agentVoice=choosePersianVoice();if(agentVoice)utter.voice=agentVoice;
+ utter.rate=Number($('agentVoiceRate')?.value||.92);utter.pitch=Number($('agentVoicePitch')?.value||1.08);utter.volume=1;
+ window.speechSynthesis.speak(utter);
+}
+function refreshAgentVoiceStatus(){
+ const el=$('agentVoiceStatus');if(!el)return;
+ if(!('speechSynthesis' in window)){el.textContent='این مرورگر رابط گفتار را ارائه نمی‌کند؛ پاسخ متنی همچنان فعال است.';return}
+ const voice=choosePersianVoice();
+ el.textContent=voice?'صدای فارسی موجود: '+voice.name+' · '+voice.lang:'صدای فارسی در فهرست فعلی گوشی پیدا نشد؛ باید موتور گفتار فارسی در تنظیمات Android نصب یا فعال باشد.';
+}
+if('speechSynthesis' in window){window.speechSynthesis.onvoiceschanged=refreshAgentVoiceStatus;setTimeout(refreshAgentVoiceStatus,400)}
+$('agentVoiceEnabled')?.addEventListener('change',()=>{if(!$('agentVoiceEnabled').checked&&'speechSynthesis' in window)window.speechSynthesis.cancel();else{refreshAgentVoiceStatus();if($('agentVoiceEnabled').checked)sayAgentText('سلام. من دستیار موسیقی BOKAN هستم. آماده‌ام با دقت روی صدایت کار کنیم.')}});
+for(const [id,out] of [['agentVoiceRate','agentVoiceRateOut'],['agentVoicePitch','agentVoicePitchOut']])$(id)?.addEventListener('input',e=>{set(out,Number(e.target.value).toFixed(2))});
 function agentSay(message,kind='agent-system'){
  const log=$('mobileAgentLog');if(!log)return;
- const item=document.createElement('div');item.className='agent-message '+kind;item.textContent=message;log.appendChild(item);log.scrollTop=log.scrollHeight;
+ const item=document.createElement('div');item.className='agent-message '+kind;item.textContent=message;log.appendChild(item);log.scrollTop=log.scrollHeight;if(kind!=='agent-user'&&kind!=='agent-warning')sayAgentText(message);
 }
 function persianNumber(text){const map={'۰':'0','۱':'1','۲':'2','۳':'3','۴':'4','۵':'5','۶':'6','۷':'7','۸':'8','۹':'9','٫':'.','،':'.'};return Number(String(text).replace(/[۰-۹٫،]/g,c=>map[c]||c))}
 async function agentRun(raw){
@@ -108,7 +136,7 @@ async function agentRun(raw){
  if(/(?:وضعیت|فایل فعلی|چه فایلی)/.test(q)){agentSay(hasFile?'فایل فعلی: '+state.file.name+'، مدت '+fmtTime(state.buffer.duration)+'، '+state.buffer.sampleRate+' هرتز، '+state.buffer.numberOfChannels+' کانال.':'هنوز فایلی انتخاب نشده است.');return}
  agentSay('این فرمان را هنوز نمی‌شناسم. فعلاً می‌توانم تحلیل، تنظیم ریورب و EQ، رندر افکت‌ها، پخش، خروجی WAV و جابه‌جایی بین بخش‌ها را انجام دهم.','agent-warning');
 }
-window.BokanMobileAgent={run:agentRun,getStatus:()=>({file:state.file?.name||null,duration:state.buffer?.duration||null,processed:!!state.processed})};
+window.BokanMobileAgent={run:agentRun,getStatus:()=>({file:state.file?.name||null,duration:state.buffer?.duration||null,processed:!!state.processed}),persona:agentPersona};
 $('mobileAgentForm')?.addEventListener('submit',async e=>{e.preventDefault();const input=$('mobileAgentInput'),value=input?.value||'';if(!value.trim())return;input.value='';try{await agentRun(value)}catch(err){agentSay('اجرای فرمان با خطا روبه‌رو شد: '+err.message,'agent-warning')}});
 document.querySelectorAll('[data-agent-command]').forEach(button=>button.addEventListener('click',async()=>{try{await agentRun(button.dataset.agentCommand)}catch(err){agentSay('خطا: '+err.message,'agent-warning')}}));
 
