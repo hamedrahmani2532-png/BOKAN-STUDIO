@@ -5,13 +5,13 @@ Technical architecture and roadmap for the professional offline workstation upgr
 ## 1. Goals and limits
 
 BOKAN STUDIO — OFFLINE MUSIC PRO is a static, client-side music workstation.
-It runs on GitHub Pages with no server, no paid API, no account and no network needed after the first load.
+It runs as a static GitHub Pages app without a required backend, paid API or account. Core audio editing is browser-local. The optional Qwen conversational model is downloaded on first activation and requires WebGPU; this optional path is not available offline until its model assets are cached.
 
 Rules:
 
 - All audio processing runs in the browser (Web Audio API, offline rendering, plain JavaScript DSP).
 - No simulated or decorative features. A control exists only when it does real work.
-- Heavy models and third-party libraries are not bundled. The project stays dependency-free at runtime.
+- Heavy models are not bundled. The optional WebLLM runtime and Qwen model are loaded on demand from a version-pinned public model package; first activation requires internet. Core editing remains dependency-free at runtime.
 - MP3 export is not included. No properly licensed local MP3 encoder is bundled. WAV export is complete.
 - Vocal/instrument stem separation is not included. It needs a real local model; no fake separation is added.
 - Existing V2.1 features (audio lab, 16-step composer, library, local projects, PWA) stay intact.
@@ -31,7 +31,7 @@ The existing `app.js` controls the original pages. New modules are separate file
 | `pro/sequencer.js` | Pattern model: notes, quantization, swing, drum steps, arrangement; note timing conversion. |
 | `pro/recorder.js` | Microphone recording through `MediaRecorder`, input monitoring, decoding, device errors. |
 | `pro/workspace.js` | Studio Pro page: tabs for timeline, mixer, composer, analysis and projects; UI wiring for the modules above. |
-| `pro/pro.css` | Styles for the Studio Pro page, using the existing Frozen Night variables. |
+| `pro/pro.css` | Styles for the Studio Pro page, using the existing Frozen Night variables. |\n| `ai-engine/agent-core.js` | Deterministic conversation routing, music-intent parsing and audio-measurement summaries. |\n| `ai-engine/persona.js` | Owner identity, assistant behavior, execution boundaries and model system prompt. |\n| `ai-engine/local-brain.js` | Optional Qwen3-1.7B WebLLM/WebGPU lifecycle, model selection, timeouts and allowlisted response parsing. |\n| `ai-engine/assistant-worker.js` | Dedicated WebLLM worker entry point. |
 
 Loading order in `index.html`: `core.js`, `pro/model.js`, `pro/wav.js`, `pro/dsp.js`, `pro/analysis.js`, `pro/sequencer.js`, `pro/mixer.js`, `pro/store.js`, `pro/recorder.js`, `app.js`, `pro/workspace.js`, `snow.js`.
 
@@ -98,3 +98,19 @@ Undo/redo is snapshot-based with a fixed stack limit. Every user edit goes throu
 - Local stem separation only after a small, offline, permissively licensed model is proven to run in the browser.
 - MP3 export only if a licensed local encoder is added and verified offline.
 - Richer automation lanes and plugin-style effect ordering.
+
+
+### Stage 6 — Conversational assistant and on-device model (implemented; device validation pending)
+- Owner-aware persona and deterministic handling of greetings, introductions and ordinary conversation.
+- Audio-aware reasoning receives the active AudioBuffer and reports measured signal metrics; the text model itself does not ingest raw audio.
+- Optional Qwen3-1.7B through WebLLM and WebGPU, isolated in a dedicated worker.
+- GPU feature compatibility checks, worker error handling, a 60-second initialization timeout and a fixed command allowlist.
+- Persian, Sorani Kurdish, Kurmanji Kurdish and Arabic speech controls rely on browser speech APIs and the voices/languages installed by the browser or operating system.
+- Automated Node.js tests and JavaScript/Python syntax checks pass in GitHub Actions.
+- Physical-device WebGPU download, memory behavior, speech recognition language coverage and full mobile interaction remain unverified and must be tested on representative phones.
+
+## Release verification
+- GitHub Actions test workflow: successful on the release commit.
+- GitHub Pages build and deployment workflow: successful on the release commit.
+- Automated test suite: 92 tests passed.
+- Real-device smoke testing: pending; no claim of universal mobile compatibility is made.
