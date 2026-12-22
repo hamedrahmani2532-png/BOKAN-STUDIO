@@ -162,7 +162,8 @@ $('mobileRecordClearBtn')?.addEventListener('click',()=>{
 });
 
 const agentPersona=window.BokanPersona?.voicePersona||'تو دستیار حرفه‌ای BOKAN STUDIO هستی؛ دقیق، محترمانه و صادق درباره قابلیت‌ها.';
- let agentVoice=null;
+ let agentVoice=null,agentSpeechUnlocked=false,queuedAgentSpeech='';
+ function unlockAgentSpeech(){agentSpeechUnlocked=true;if('speechSynthesis' in window){try{window.speechSynthesis.resume()}catch{}}if(queuedAgentSpeech){const pending=queuedAgentSpeech;queuedAgentSpeech='';sayAgentText(pending)}}
  function selectedAgentLanguage(){return $('agentSpeechLang')?.value||'fa-IR'}
  function languageLabel(code){return ({'fa-IR':'فارسی','ckb-IQ':'کوردی سورانی','kmr-TR':'کوردی کرمانجی','ar-SA':'عربی'})[code]||code}
  function chooseAgentVoice(lang=selectedAgentLanguage()){
@@ -178,6 +179,7 @@ const agentPersona=window.BokanPersona?.voicePersona||'تو دستیار حرف�
   if(!('speechSynthesis' in window)||!window.SpeechSynthesisUtterance){if(status)status.textContent='این مرورگر موتور گفتار ندارد؛ پاسخ فقط متنی است.';return}
   const text=String(message||'').slice(0,700);
   if(!text)return;
+  if(!agentSpeechUnlocked){queuedAgentSpeech=text;if(status)status.textContent='برای شروع پخش، یک‌بار دکمه ارسال یا «آزمایش صدای دستیار» را لمس کن؛ پاسخ در صف می‌ماند.';return}
   const synth=window.speechSynthesis,lang=selectedAgentLanguage();
   const utter=new SpeechSynthesisUtterance(text);utter.lang=lang;
   agentVoice=chooseAgentVoice(lang);if(agentVoice)utter.voice=agentVoice;
@@ -202,9 +204,9 @@ const agentPersona=window.BokanPersona?.voicePersona||'تو دستیار حرف�
   el.textContent=voice?'صدای '+languageLabel(lang)+' انتخاب شد: '+voice.name+' · '+voice.lang:'صدای اختصاصی '+languageLabel(lang)+' پیدا نشد؛ صدای پیش‌فرض دستگاه آزمایش می‌شود.';
  }
  if('speechSynthesis' in window){window.speechSynthesis.onvoiceschanged=refreshAgentVoiceStatus;window.setTimeout(refreshAgentVoiceStatus,400)}
- $('agentSpeechLang')?.addEventListener('change',()=>{if(agentRecognition&&!agentListening)agentRecognition.lang=selectedAgentLanguage();refreshAgentVoiceStatus();if('speechSynthesis' in window)window.speechSynthesis.cancel()});
- $('agentVoiceEnabled')?.addEventListener('change',()=>{if(!$('agentVoiceEnabled').checked&&'speechSynthesis' in window){window.speechSynthesis.cancel();if($('agentVoiceStatus'))$('agentVoiceStatus').textContent='پاسخ صوتی خاموش شد.'}else{refreshAgentVoiceStatus();sayAgentText('سلام. صدای دستیار BOKAN فعال است.')}});
- $('agentVoiceTestBtn')?.addEventListener('click',()=>sayAgentText('سلام. این یک آزمایش صدای دستیار بوکان است. اگر این جمله را می‌شنوی، خروجی صوتی فعال است.'));
+ $('agentSpeechLang')?.addEventListener('change',()=>{refreshAgentVoiceStatus();if('speechSynthesis' in window)window.speechSynthesis.cancel()});
+ $('agentVoiceEnabled')?.addEventListener('change',()=>{if($('agentVoiceEnabled').checked)unlockAgentSpeech();if(!$('agentVoiceEnabled').checked&&'speechSynthesis' in window){window.speechSynthesis.cancel();if($('agentVoiceStatus'))$('agentVoiceStatus').textContent='پاسخ صوتی خاموش شد.'}else{refreshAgentVoiceStatus();sayAgentText('سلام. صدای دستیار BOKAN فعال است.')}});
+ $('agentVoiceTestBtn')?.addEventListener('click',()=>{unlockAgentSpeech();sayAgentText('سلام. این یک آزمایش صدای دستیار بوکان است. اگر این جمله را می‌شنوی، خروجی صوتی فعال است.')});
  for(const [id,out] of [['agentVoiceRate','agentVoiceRateOut'],['agentVoicePitch','agentVoicePitchOut']])$(id)?.addEventListener('input',e=>{set(out,Number(e.target.value).toFixed(2))});
  $('agentVoiceVolume')?.addEventListener('input',e=>set('agentVoiceVolumeOut',Math.round(Number(e.target.value)*100)+'%'));
  function agentSay(message,kind='agent-system'){
@@ -216,9 +218,10 @@ async function agentRun(raw,options={}){
  const q=String(raw||'').trim().toLowerCase();if(!q)return;
  const hasFile=!!state.buffer;
  if(!options.hideUser)agentSay(raw,'agent-user');
+ const route=window.BokanAgentCore?.route(raw,{hasFile,buffer:state.buffer})||{route:'ambiguous',invokeModel:true};
  const reasoning=window.BokanAgentCore?.understand(raw,{hasFile,buffer:state.buffer})||null;
- if(reasoning?.intent==='conversation'&&Number(reasoning.confidence||0)>=0.9){agentSay(reasoning.reply||window.BokanAgentCore.format(reasoning));return}
- if(!options.skipBrain&&['conversation','explain'].includes(reasoning?.intent)&&Number(reasoning.confidence||0)<0.9&&window.BokanLocalBrain?.isReady()){
+ if(route.route==='chat'&&route.reply&&!route.invokeModel){agentSay(route.reply);return}
+ if(!options.skipBrain&&route.invokeModel&&window.BokanLocalBrain?.isReady()){
   try{
    const intent=await window.BokanLocalBrain.interpret(raw,{hasFile,fileName:state.file?.name||null,duration:state.buffer?.duration||null});
    if(intent.route==='command'){
@@ -279,8 +282,8 @@ async function agentRun(raw,options={}){
  agentSay('پیامت دریافت شد، اما هنوز مسیر مناسبی برای پاسخ به آن پیدا نکردم. لطفاً درخواستت را کمی روشن‌تر بنویس.','agent-warning');
 }
 window.BokanMobileAgent={run:agentRun,getStatus:()=>({file:state.file?.name||null,duration:state.buffer?.duration||null,processed:!!state.processed}),persona:agentPersona};
-$('mobileAgentForm')?.addEventListener('submit',async e=>{e.preventDefault();const input=$('mobileAgentInput'),value=input?.value||'';if(!value.trim())return;input.value='';try{await agentRun(value)}catch(err){agentSay('اجرای فرمان با خطا روبه‌رو شد: '+err.message,'agent-warning')}});
-document.querySelectorAll('[data-agent-command]').forEach(button=>button.addEventListener('click',async()=>{try{await agentRun(button.dataset.agentCommand)}catch(err){agentSay('خطا: '+err.message,'agent-warning')}}));
+$('mobileAgentForm')?.addEventListener('submit',async e=>{e.preventDefault();unlockAgentSpeech();const input=$('mobileAgentInput'),value=input?.value||'';if(!value.trim())return;input.value='';try{await agentRun(value)}catch(err){agentSay('اجرای فرمان با خطا روبه‌رو شد: '+err.message,'agent-warning')}});
+document.querySelectorAll('[data-agent-command]').forEach(button=>button.addEventListener('click',async()=>{unlockAgentSpeech();try{await agentRun(button.dataset.agentCommand)}catch(err){agentSay('خطا: '+err.message,'agent-warning')}}));
 
 
 let agentRecognition=null,agentListening=false;
@@ -335,14 +338,15 @@ async function testAgentMicrophone(){
 $('agentMicTestBtn')?.addEventListener('click',testAgentMicrophone);
 function setupAgentSpeechInput(){
  const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
+ const SPEECH_RECOGNITION_LANGUAGE='fa-IR';
  const button=$('agentMicBtn'),input=$('mobileAgentInput'),status=$('agentVoiceStatus');
  if(!button)return;
  const secure=window.isSecureContext===true||location.hostname==='localhost';
  if(!secure){button.disabled=true;button.title='ورودی صوتی فقط در اتصال امن HTTPS فعال می‌شود';if(status)status.textContent='ورودی صوتی به اتصال امن HTTPS نیاز دارد؛ سایت را با نشانی https باز کن.';return}
  if(!SpeechRecognition){button.disabled=true;button.title='این مرورگر Web Speech Recognition ندارد';if(status)status.textContent='تشخیص گفتار در این مرورگر ارائه نشده است. ضبط صدا جداگانه در بخش «ضبط صدای کاربر» موجود است؛ تبدیل خودکار گفتار به متن در این مرورگر قابل اجرا نیست.';return}
  agentRecognition=new SpeechRecognition();
- agentRecognition.lang=selectedAgentLanguage();agentRecognition.continuous=false;agentRecognition.interimResults=false;agentRecognition.maxAlternatives=1;
- agentRecognition.onstart=()=>{agentListening=true;button.textContent='■ توقف';button.classList.add('recording');button.setAttribute('aria-pressed','true');button.setAttribute('aria-label','توقف دریافت گفتار');button.disabled=false;if(status)status.textContent='در حال شنیدن '+languageLabel(selectedAgentLanguage())+'… پس از پایان صحبت، کمی مکث کن.'};
+ agentRecognition.lang=SPEECH_RECOGNITION_LANGUAGE;agentRecognition.continuous=false;agentRecognition.interimResults=false;agentRecognition.maxAlternatives=1;
+ agentRecognition.onstart=()=>{agentListening=true;button.textContent='■ توقف';button.classList.add('recording');button.setAttribute('aria-pressed','true');button.setAttribute('aria-label','توقف دریافت گفتار');button.disabled=false;if(status)status.textContent='در حال شنیدن فارسی (fa-IR)… پس از پایان صحبت، کمی مکث کن.'};
  agentRecognition.onresult=async event=>{
   const transcript=Array.from(event.results||[]).slice(event.resultIndex||0).map(result=>result?.[0]?.transcript||'').join(' ').trim();
   if(!transcript){if(status)status.textContent='گفتار قابل تبدیل به متن نبود؛ دوباره تلاش کن.';return}
@@ -353,8 +357,9 @@ function setupAgentSpeechInput(){
  agentRecognition.onerror=event=>{if(status)status.textContent=speechErrorMessage(event.error)};
  agentRecognition.onend=()=>{agentListening=false;button.textContent='🎙 صحبت';button.classList.remove('recording');button.setAttribute('aria-pressed','false');button.setAttribute('aria-label','شروع فرمان صوتی');if(status&&status.textContent.startsWith('در حال شنیدن'))status.textContent='دریافت گفتار پایان یافت. برای فرمان بعدی دوباره «صحبت» را بزن.'};
  button.addEventListener('click',()=>{
+  unlockAgentSpeech();
   if(agentListening){try{agentRecognition.stop()}catch(error){if(status)status.textContent='توقف دریافت گفتار ناموفق بود: '+error.message}return}
-  try{agentRecognition.lang=selectedAgentLanguage();agentRecognition.start();if(status)status.textContent='درخواست دسترسی به میکروفون…'}
+  try{agentRecognition.lang=SPEECH_RECOGNITION_LANGUAGE;agentRecognition.start();if(status)status.textContent='درخواست دسترسی به میکروفون فارسی (fa-IR)…'}
   catch(error){const code=error?.name==='NotAllowedError'?'not-allowed':error?.name==='InvalidStateError'?'aborted':error?.name;if(status)status.textContent=speechErrorMessage(code)}
  });
 }

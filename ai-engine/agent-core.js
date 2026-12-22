@@ -58,6 +58,8 @@ function classifyConversation(s){
   return 'سلام، ممنون؛ آماده‌ام. بله، می‌توانم در طراحی ملودی، ریتم، تنظیم و ساختار موسیقی کمکت کنم. چه سبکی مدنظرت است؟';
  if(/^(?:سلام|درود|صبح بخیر|عصر بخیر|شب بخیر|خسته نباشی|خسته نباشید|الو|hey|hello|hi)$/iu.test(clean))
   return 'سلام. خوش آمدی؛ آماده‌ام کمکت کنم. بگو چه کاری انجام بدهم.';
+ if(/^(?:(?:سلام|درود)\s+)?(?:دستیار\s+)?(?:خوبی|خوب هستی|چطوری|حالت چطوره|چه خبر|خوبم ممنون|مرسی خوبم)(?:\s*[؟?])?$/u.test(clean))
+  return 'ممنون، آماده‌ام و درست کار می‌کنم. تو چه کاری داری؟';
  if(/^(?:ممنون|متشکرم|سپاس|مرسی|دمت گرم|دستت درد نکنه)$/u.test(clean))
   return 'خواهش می‌کنم. اگر کار دیگری داری، بگو تا انجامش بدهیم.';
  const ownerClaim=/(?:مالک|صاحب|مدیر)\s+(?:من|تو|این\s+استودیو|استودیو|بوکان(?:\s+استودیو)?)/u.test(withoutGreeting)
@@ -76,7 +78,7 @@ function understand(raw,ctx={}){
  const conversationalReply=classifyConversation(s);
  if(conversationalReply)return {text:s,intent:'conversation',confidence:0.99,hasFile:!!ctx.hasFile,needsFile:false,reply:conversationalReply,bpm:null,reverb:null,styles:[],roles:[],mood:[],energy:'unspecified',vocal:'unspecified',conflicts:[],relationships:[],options:[],critique:[],plan:[],missing:[]};
  const rank=INTENTS.map(([id,terms,needsFile])=>({id,score:terms.reduce((n,t)=>n+(s.includes(norm(t))?1:0),0),needsFile:!!needsFile})).filter(x=>x.score).sort((a,b)=>b.score-a.score);
- const explicitMusicCommand=/(?:آهنگ|قطعه|ملودی|موسیقی)(?:\s+\S+){0,3}\s+(?:بساز|بسازید|بسازش)/u.test(s);
+ const explicitMusicCommand=/(?:آهنگ|قطعه|ملودی|موسیقی)(?:\s+\S+){0,12}\s+(?:بساز|بسازید|بسازش)[.!؟?]*$/u.test(s);
  if(explicitMusicCommand&&!rank.some(x=>x.id==='create_music'))rank.unshift({id:'create_music',score:1,needsFile:false});
  const intent=rank[0]||{id:(has(s,['ایده','ساختار','طرح موسیقی','پیشنهاد موسیقی','تنظیم موسیقی'])?'creative_brief':'conversation'),score:0,needsFile:false};
  if(intent.id==='conversation')return {text:s,intent:'conversation',confidence:0.42,hasFile:!!ctx.hasFile,needsFile:false,reply:'منظورت را کامل نگرفتم. درباره خود استودیو صحبت می‌کنی یا درخواست موسیقایی داری؟',bpm:null,reverb:null,styles:[],roles:[],mood:[],energy:'unspecified',vocal:'unspecified',conflicts:[],relationships:[],options:[],critique:[],plan:[],missing:[]};
@@ -118,5 +120,23 @@ function format(d){
  a.push('مرز اجرایی: این هسته درخواست را تحلیل و طرح می‌سازد؛ تولید کامل موسیقی/صدای انسانی و جداسازی Stem هنوز در موتور فعلی فعال نیستند.');
  return a.join('\n\n')
 }
-(typeof window!=='undefined'?window:globalThis).BokanAgentCore={version:'0.1.0',understand,format};
+function route(raw,ctx={}){
+ const s=norm(raw),social=classifyConversation(s);
+ if(social)return {route:'chat',confidence:0.99,reply:social,invokeModel:false};
+ const commands=[
+  /(?:تحلیل|آنالیز|بررسی).{0,24}(?:فایل|صدا|موسیقی|وکال)|(?:فایل|صدا|موسیقی|وکال).{0,24}(?:تحلیل|آنالیز|بررسی)/u,
+  /(?:افکت.?شناسی|شناخت افکت|تحلیل افکت|چه افکتی)/u,
+  /(?:آواشناسی|هجابندی|حرکت.?گذاری|اعراب.?گذاری|تلفظ)/u,
+  /(?:برو|باز کن|وارد شو).{0,20}(?:آهنگ.?ساز|ملودی|کمپوزر|پروژه|کتابخانه|دانشنامه)/u,
+  /(?:انتخاب|بارگذار).{0,20}فایل|فایل.{0,20}(?:انتخاب|بارگذار)/u,
+  /(?:ریورب|ریبرب).{0,20}(?:صفر|خاموش|[0-9۰-۹]{1,2}\s*(?:درصد|٪|%))/u,
+  /(?:پردازش|رندر|اعمال افکت).{0,12}(?:اجرا|کن|بده)|(?:اجرا|کن|بده).{0,12}(?:پردازش|رندر)/u,
+  /(?:فایل را )?(?:پخش کن|گوش بده|بشنو)|خروجی.{0,12}(?:wav|بگیر)|(?:وضعیت|فایل فعلی) را بگو/u,
+  /(?:برایم|برام)?\s*(?:یک\s+)?(?:آهنگ|قطعه|ملودی|موسیقی)\s+(?:خوب\s+)?بساز/u
+ ];
+ if(commands.some(pattern=>pattern.test(s)))return {route:'command',confidence:0.94,invokeModel:false,intent:understand(raw,ctx).intent};
+ const question=/[؟?]|^(?:چرا|چطور|چگونه|چیست|یعنی|آیا|میشه|می‌شه|می‌توانی|میتونی|می تونی|چه کسی|کی هستی|چه کار)/u.test(s);
+ return {route:question?'chat':'ambiguous',confidence:question?0.68:0.38,invokeModel:true,reply:question?'برای پاسخ دقیق‌تر، درخواست را بررسی می‌کنم.':'منظورت را کامل نگرفتم؛ لطفاً کمی روشن‌تر بگو.'};
+}
+(typeof window!=='undefined'?window:globalThis).BokanAgentCore={version:'0.2.0',understand,route,format};
 })();
