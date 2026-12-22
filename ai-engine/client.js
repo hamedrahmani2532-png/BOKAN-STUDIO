@@ -301,7 +301,7 @@ function setupAgentSpeechInput(){
  if(!SpeechRecognition){button.disabled=true;button.title='این مرورگر Web Speech Recognition ندارد';if(status)status.textContent='تشخیص گفتار در این مرورگر ارائه نشده است. ضبط صدا جداگانه در بخش «ضبط صدای کاربر» موجود است؛ تبدیل خودکار گفتار به متن در این مرورگر قابل اجرا نیست.';return}
  agentRecognition=new SpeechRecognition();
  agentRecognition.lang=selectedAgentLanguage();agentRecognition.continuous=false;agentRecognition.interimResults=false;agentRecognition.maxAlternatives=1;
- agentRecognition.onstart=()=>{agentListening=true;button.textContent='■ توقف';button.classList.add('recording');button.setAttribute('aria-label','توقف دریافت گفتار');button.disabled=false;if(status)status.textContent='در حال شنیدن '+languageLabel(selectedAgentLanguage())+'… پس از پایان صحبت، کمی مکث کن.'};
+ agentRecognition.onstart=()=>{agentListening=true;button.textContent='■ توقف';button.classList.add('recording');button.setAttribute('aria-pressed','true');button.setAttribute('aria-label','توقف دریافت گفتار');button.disabled=false;if(status)status.textContent='در حال شنیدن '+languageLabel(selectedAgentLanguage())+'… پس از پایان صحبت، کمی مکث کن.'};
  agentRecognition.onresult=async event=>{
   const transcript=Array.from(event.results||[]).slice(event.resultIndex||0).map(result=>result?.[0]?.transcript||'').join(' ').trim();
   if(!transcript){if(status)status.textContent='گفتار قابل تبدیل به متن نبود؛ دوباره تلاش کن.';return}
@@ -310,7 +310,7 @@ function setupAgentSpeechInput(){
   try{await agentRun(transcript)}catch(error){agentSay('اجرای فرمان صوتی ناموفق بود: '+error.message,'agent-warning')}
  };
  agentRecognition.onerror=event=>{if(status)status.textContent=speechErrorMessage(event.error)};
- agentRecognition.onend=()=>{agentListening=false;button.textContent='🎙 صحبت';button.classList.remove('recording');button.setAttribute('aria-label','شروع فرمان صوتی');if(status&&status.textContent.startsWith('در حال شنیدن'))status.textContent='دریافت گفتار پایان یافت. برای فرمان بعدی دوباره «صحبت» را بزن.'};
+ agentRecognition.onend=()=>{agentListening=false;button.textContent='🎙 صحبت';button.classList.remove('recording');button.setAttribute('aria-pressed','false');button.setAttribute('aria-label','شروع فرمان صوتی');if(status&&status.textContent.startsWith('در حال شنیدن'))status.textContent='دریافت گفتار پایان یافت. برای فرمان بعدی دوباره «صحبت» را بزن.'};
  button.addEventListener('click',()=>{
   if(agentListening){try{agentRecognition.stop()}catch(error){if(status)status.textContent='توقف دریافت گفتار ناموفق بود: '+error.message}return}
   try{agentRecognition.lang=selectedAgentLanguage();agentRecognition.start();if(status)status.textContent='درخواست دسترسی به میکروفون…'}
