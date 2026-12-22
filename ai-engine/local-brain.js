@@ -16,7 +16,7 @@ async function initialize(){
   const adapter=await navigator.gpu.requestAdapter();
   if(!adapter)throw Error('شتاب‌دهنده گرافیکی WebGPU در این گوشی/مرورگر در دسترس نیست.');
   status('در حال آماده‌سازی موتور هوش مصنوعی…','loading');
-  const webllm=await import('https://esm.run/@mlc-ai/web-llm');
+  const webllm=await import('https://esm.run/@mlc-ai/web-llm@0.2.89');
   const records=webllm.prebuiltAppConfig?.model_list||[];
   const candidates=records.filter(x=>String(x.model_id||'').startsWith(MODEL_PREFIX));
   if(!candidates.length)throw Error('نسخه سازگار Qwen3-1.7B در فهرست مدل‌های این موتور پیدا نشد.');
@@ -32,7 +32,7 @@ async function initialize(){
   engine=await create(worker,selected.model_id,{
    initProgressCallback:p=>{const pct=Number.isFinite(p?.progress)?Math.round(p.progress*100):null;status(pct===null?'در حال دریافت و آماده‌سازی مدل…':('بارگیری مغز هوشمند '+pct+'٪'),'loading')}
   });
-  ready=true;state.status='ready';status('مغز هوشمند محلی فعال است · '+selected.model_id,'ready');
+  ready=true;state.status='ready';const vram=Number.isFinite(selected.vram_required_MB)?' · حافظه گرافیکی تخمینی '+(selected.vram_required_MB/1024).toFixed(1)+' GB':'';\n  status('مغز هوشمند محلی فعال است · '+selected.model_id+vram,'ready');
   return true;
  })().catch(error=>{state.status='error';state.error=error;status('راه‌اندازی انجام نشد: '+(error?.message||String(error)),'error');if(worker){worker.terminate();worker=null}engine=null;ready=false;throw error}).finally(()=>{loading=null});
  return loading;
