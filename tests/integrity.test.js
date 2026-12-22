@@ -190,6 +190,15 @@ test('BOKAN owner persona is loaded before the assistant and cached by the servi
   assert.ok(brain.includes('window.BokanPersona?.systemPrompt'));
 });
 
+test('local model loader validates GPU features and fails cleanly on worker errors or timeout',()=>{
+  const brain=read('ai-engine/local-brain.js');
+  assert.ok(brain.includes('required_features'));
+  assert.ok(brain.includes("worker.addEventListener('error',onWorkerError)"));
+  assert.ok(brain.includes("worker.addEventListener('messageerror',onWorkerError)"));
+  assert.ok(brain.includes('60000'));
+  assert.ok(brain.includes('worker?.terminate()'));
+});
+
 test('low-confidence conversational messages can reach the local language model',()=>{
   const client=read('ai-engine/client.js');
   assert.ok(client.includes("reasoning?.intent==='conversation'&&Number(reasoning.confidence||0)>=0.9"));
