@@ -349,6 +349,10 @@ async function agentRun(raw,options={}){
  const route=window.BokanAgentCore?.route(raw,{hasFile,buffer:state.buffer})||{route:'ambiguous',invokeModel:true};
  const reasoning=window.BokanAgentCore?.understand(raw,{hasFile,buffer:state.buffer})||null;
  if(route.route==='chat'&&route.reply&&!route.invokeModel){agentSay(route.reply);return}
+ if(!options.skipBrain&&route.invokeModel&&!window.BokanLocalBrain?.isReady()){
+  agentSay('برای پاسخ‌گویی آزاد و پیوسته، مدل مکالمه‌ای هنوز فعال نیست. دکمه «فعال‌سازی مغز هوشمند» را بزن؛ تا قبل از بارگیری مدل، پاسخ ساختگی یا حدسی تولید نمی‌کنم.','agent-warning');
+  return;
+ }
  if(!options.skipBrain&&route.invokeModel&&window.BokanLocalBrain?.isReady()){
   try{
    const intent=await window.BokanLocalBrain.interpret(raw,{hasFile,fileName:state.file?.name||null,duration:state.buffer?.duration||null});
@@ -374,7 +378,7 @@ async function agentRun(raw,options={}){
     const normalized=commands[intent.command];
     if(normalized){await agentRun(normalized,{skipBrain:true,hideUser:true});return}
    }else if(intent.reply){agentSay(intent.reply);return}
-  }catch(error){agentSay('مغز هوشمند موقتاً در دسترس نیست؛ فرمان‌های پایه همچنان فعال‌اند. '+(error.message||''),'agent-warning')}
+  }catch(error){agentSay('مدل مکالمه‌ای نتوانست این پیام را پردازش کند: '+(error.message||String(error))+'؛ برای جلوگیری از پاسخ تکراری، پاسخ حدسی جایگزین نمی‌کنم.','agent-warning');return}
  }
  if(/افکت.?شناسی|شناخت افکت|تحلیل افکت|چه افکت/.test(q)){if(!hasFile){agentSay('برای افکت‌شناسی ابتدا فایل صوتی انتخاب کن.','agent-warning');return}if(!$('effectsAnalyzeBtn')){agentSay('پنل افکت‌شناسی هنوز بارگذاری نشده است.','agent-warning');return}$('effectsAnalyzeBtn').click();agentSay('تحلیل افکت‌ها آغاز شد؛ نتیجه در کارت افکت‌شناسی نمایش داده می‌شود.');return}
  if(/آواشناسی|هجابندی|حرکت.?گذاری|تحلیل هجا/.test(q)){agentSay('متن را در کارت موتور آواشناسی وارد کن و گویش را مشخص کن؛ سپس تحلیل را اجرا کن.');$('phoneticsInput')?.focus();return}
