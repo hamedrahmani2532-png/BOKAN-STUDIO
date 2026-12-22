@@ -14,3 +14,5 @@ let rt;addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(size,150)})
 document.addEventListener('visibilitychange',()=>{if(document.hidden)cancelAnimationFrame(raf);else start()});
 size();sync();start();
 })();
+function loadTv18Plus(){if(document.getElementById('bokanTv18Loader'))return;const s=document.createElement('script');s.id='bokanTv18Loader';s.src='tv-18plus.js';document.body.appendChild(s)}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',loadTv18Plus);else loadTv18Plus();

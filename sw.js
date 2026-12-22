@@ -1,8 +1,8 @@
-const CACHE='bokan-studio-v2-9-phonetics-effects';
-const ASSETS=['./','./index.html','./styles.css','./core.js','./app.js','./snow.js','./display.js','./manifest.webmanifest','./favicon.svg','./icons/icon-192.png','./icons/icon-512.png','./pro/pro.css','./pro/model.js','./pro/wav.js','./pro/dsp.js','./pro/analysis.js','./pro/sequencer.js','./pro/mixer.js','./pro/store.js','./pro/recorder.js','./pro/workspace.js','./pro/gate-worklet.js','./ai-engine/ui.css','./ai-engine/vocal-analysis.js','./ai-engine/phonetics.js','./ai-engine/effects-analysis.js','./ai-engine/client.js','./media.css','./media.js'];
+const CACHE='bokan-studio-v2-10-tv-18plus';
+const ASSETS=['./','./index.html','./styles.css','./core.js','./app.js','./snow.js','./display.js','./manifest.webmanifest','./favicon.svg','./icons/icon-192.png','./icons/icon-512.png','./pro/pro.css','./pro/model.js','./pro/wav.js','./pro/dsp.js','./pro/analysis.js','./pro/sequencer.js','./pro/mixer.js','./pro/store.js','./pro/recorder.js','./pro/workspace.js','./pro/gate-worklet.js','./ai-engine/ui.css','./ai-engine/vocal-analysis.js','./ai-engine/phonetics.js','./ai-engine/effects-analysis.js','./ai-engine/client.js','./media.css','./media.js','./tv-18plus.js'];
 self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS)))});
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',e=>{
-  if(e.request.method!=='GET'||new URL(e.request.url).origin!==location.origin)return;
+  if(e.request.method!=='GET'||new URL(e.request.url).origin!==location.origin)ireturn;
   e.respondWith(fetch(e.request).then(res=>{if(res&&res.ok){const copy=res.clone();caches.open(CACHE).then(c=>c.put(e.request,copy))}return res}).catch(()=>caches.match(e.request).then(hit=>hit||caches.match('./index.html'))));
 });
