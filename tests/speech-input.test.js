@@ -44,3 +44,8 @@ assert.match(client,/agentTranscript\?\.finish\?\.\(\)/);
 assert.ok(html.indexOf('ai-engine/speech-input-core.js')<html.indexOf('ai-engine/client.js'),'transcript helper must load before client');
 assert.ok(sw.includes("'./ai-engine/speech-input-core.js'"),'service worker must precache transcript helper');
 console.log('PASS: continuous/interim recognition is wired and helper is loaded/cached');
+
+const client=fs.readFileSync(require('node:path').join(__dirname,'../ai-engine/client.js'),'utf8');
+assert.match(client,/agentStopFinalizeTimer=window\.setTimeout\(\(\)=>\{agentStopFinalizeTimer=null;if\(!agentSpeechFinalized\)submitAgentTranscript\(\)\},1200\)/);
+assert.match(client,/try\{await agentRun\(transcript\)\}/);
+console.log('PASS: stopping speech auto-submits even if recognition onend is delayed');
