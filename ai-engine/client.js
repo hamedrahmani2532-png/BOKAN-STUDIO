@@ -162,42 +162,48 @@ $('mobileRecordClearBtn')?.addEventListener('click',()=>{
 });
 
 const agentPersona=window.BokanPersona?.voicePersona||'تو دستیار حرفه‌ای BOKAN STUDIO هستی؛ دقیق، محترمانه و صادق درباره قابلیت‌ها.';
-let agentVoice=null;
-function selectedAgentLanguage(){return $('agentSpeechLang')?.value||'fa-IR'}
-function languageLabel(code){return ({'fa-IR':'فارسی','ckb-IQ':'کوردی سورانی','kmr-TR':'کوردی کرمانجی','ar-SA':'عربی'})[code]||code}
-function chooseAgentVoice(lang=selectedAgentLanguage()){
- if(!('speechSynthesis' in window))return null;
- const voices=window.speechSynthesis.getVoices()||[];
- const prefix=String(lang).split('-')[0].toLowerCase();
- const matches=voices.filter(v=>String(v.lang||'').split('-')[0].toLowerCase()===prefix);
- if(!matches.length)return null;
- return matches.find(v=>/female|woman|zira|sara|samantha|natural|premium|ava/i.test(v.name))||matches[0];
-}
-function sayAgentText(message){
- if(!$('agentVoiceEnabled')?.checked||!('speechSynthesis' in window)||!window.SpeechSynthesisUtterance)return;
- const text=String(message||'').replace(/[\u{1F300}-\u{1FAFF}]/gu,'').slice(0,700);
- if(!text)return;
- const synth=window.speechSynthesis,lang=selectedAgentLanguage();
- synth.cancel();
- const utter=new SpeechSynthesisUtterance(text);utter.lang=lang;
- agentVoice=chooseAgentVoice(lang);if(agentVoice)utter.voice=agentVoice;
- utter.rate=clamp(Number($('agentVoiceRate')?.value||.92),.75,1.1);
- utter.pitch=clamp(Number($('agentVoicePitch')?.value||1.08),.85,1.25);utter.volume=1;
- utter.onstart=()=>{const el=$('agentVoiceStatus');if(el)el.textContent='پاسخ در حال خوانده‌شدن است · '+languageLabel(lang)};
- utter.onerror=event=>{const el=$('agentVoiceStatus');if(el)el.textContent='خواندن پاسخ ناموفق بود: '+(event.error||'خطای موتور گفتار')+' · متن پاسخ در دسترس است.'};
- try{synth.resume();synth.speak(utter)}catch(error){const el=$('agentVoiceStatus');if(el)el.textContent='موتور گفتار اجرا نشد: '+error.message}
-}
-function refreshAgentVoiceStatus(){
- const el=$('agentVoiceStatus');if(!el)return;
- if(!('speechSynthesis' in window)||!window.SpeechSynthesisUtterance){el.textContent='موتور گفتار در این مرورگر در دسترس نیست؛ پاسخ‌ها فقط متنی خواهند بود.';return}
- const lang=selectedAgentLanguage(),voice=chooseAgentVoice(lang),label=languageLabel(lang);
- el.textContent=voice?'صدای '+label+' آماده است: '+voice.name+' · '+voice.lang:'صدای اختصاصی '+label+' پیدا نشد؛ مرورگر از صدای پیش‌فرض دستگاه استفاده می‌کند و تلفظ ممکن است دقیق نباشد.';
-}
-if('speechSynthesis' in window){window.speechSynthesis.onvoiceschanged=refreshAgentVoiceStatus;setTimeout(refreshAgentVoiceStatus,400)}
-$('agentSpeechLang')?.addEventListener('change',()=>{if(agentRecognition&&!agentListening)agentRecognition.lang=selectedAgentLanguage();refreshAgentVoiceStatus();if('speechSynthesis' in window)window.speechSynthesis.cancel()});
-$('agentVoiceEnabled')?.addEventListener('change',()=>{if(!$('agentVoiceEnabled').checked&&'speechSynthesis' in window)window.speechSynthesis.cancel();else{refreshAgentVoiceStatus();if($('agentVoiceEnabled').checked)sayAgentText('سلام. من دستیار موسیقی BOKAN هستم. آماده‌ام با دقت روی صدایت کار کنیم.')}});
-for(const [id,out] of [['agentVoiceRate','agentVoiceRateOut'],['agentVoicePitch','agentVoicePitchOut']])$(id)?.addEventListener('input',e=>{set(out,Number(e.target.value).toFixed(2))});
-function agentSay(message,kind='agent-system'){
+ let agentVoice=null;
+ function selectedAgentLanguage(){return $('agentSpeechLang')?.value||'fa-IR'}
+ function languageLabel(code){return ({'fa-IR':'فارسی','ckb-IQ':'کوردی سورانی','kmr-TR':'کوردی کرمانجی','ar-SA':'عربی'})[code]||code}
+ function chooseAgentVoice(lang=selectedAgentLanguage()){
+  if(!('speechSynthesis' in window))return null;
+  const voices=window.speechSynthesis.getVoices()||[];
+  const prefix=String(lang).split('-')[0].toLowerCase();
+  const matches=voices.filter(v=>String(v.lang||'').split('-')[0].toLowerCase()===prefix);
+  return matches.find(v=>/female|woman|zira|sara|samantha|natural|premium|ava/i.test(v.name))||matches[0]||voices.find(v=>String(v.lang||'').startsWith('en'))||voices[0]||null;
+ }
+ function sayAgentText(message){
+  const status=$('agentVoiceStatus');
+  if(!$('agentVoiceEnabled')?.checked){if(status)status.textContent='پاسخ صوتی خاموش است؛ متن پاسخ نمایش داده می‌شود.';return}
+  if(!('speechSynthesis' in window)||!window.SpeechSynthesisUtterance){if(status)status.textContent='این مرورگر موتور گفتار ندارد؛ پاسخ فقط متنی است.';return}
+  const text=String(message||'').replace(/[\\u{1F300}-\\u{1FAFF}]/gu,'').slice(0,700);
+  if(!text)return;
+  const synth=window.speechSynthesis,lang=selectedAgentLanguage();
+  const utter=new SpeechSynthesisUtterance(text);utter.lang=lang;
+  agentVoice=chooseAgentVoice(lang);if(agentVoice)utter.voice=agentVoice;
+  utter.rate=clamp(Number($('agentVoiceRate')?.value||.92),.75,1.1);
+  utter.pitch=clamp(Number($('agentVoicePitch')?.value||1.08),.85,1.25);utter.volume=1;
+  utter.onstart=()=>{if(status)status.textContent='صدای دستیار فعال است · '+languageLabel(lang)+(agentVoice?' · '+agentVoice.name:' · صدای پیش‌فرض دستگاه')};
+  utter.onend=()=>{if(status)status.textContent='پاسخ صوتی پخش شد.'};
+  utter.onerror=event=>{if(status)status.textContent='پخش گفتار ناموفق بود: '+(event.error||'خطای موتور گفتار')+'؛ متن پاسخ در دسترس است.'};
+  try{
+   synth.cancel();
+   synth.resume();
+   window.setTimeout(()=>{try{synth.speak(utter);if(status)status.textContent='درخواست پخش صدای دستیار ارسال شد…'}catch(error){if(status)status.textContent='اجرای صدای دستیار ناموفق بود: '+error.message}},100);
+  }catch(error){if(status)status.textContent='موتور گفتار اجرا نشد: '+error.message}
+ }
+ function refreshAgentVoiceStatus(){
+  const el=$('agentVoiceStatus');if(!el)return;
+  if(!('speechSynthesis' in window)||!window.SpeechSynthesisUtterance){el.textContent='موتور گفتار در این مرورگر در دسترس نیست؛ پاسخ‌ها فقط متنی خواهند بود.';return}
+  const lang=selectedAgentLanguage(),voice=chooseAgentVoice(lang);
+  el.textContent=voice?'صدای '+languageLabel(lang)+' انتخاب شد: '+voice.name+' · '+voice.lang:'صدای اختصاصی '+languageLabel(lang)+' پیدا نشد؛ صدای پیش‌فرض دستگاه آزمایش می‌شود.';
+ }
+ if('speechSynthesis' in window){window.speechSynthesis.onvoiceschanged=refreshAgentVoiceStatus;window.setTimeout(refreshAgentVoiceStatus,400)}
+ $('agentSpeechLang')?.addEventListener('change',()=>{if(agentRecognition&&!agentListening)agentRecognition.lang=selectedAgentLanguage();refreshAgentVoiceStatus();if('speechSynthesis' in window)window.speechSynthesis.cancel()});
+ $('agentVoiceEnabled')?.addEventListener('change',()=>{if(!$('agentVoiceEnabled').checked&&'speechSynthesis' in window){window.speechSynthesis.cancel();if($('agentVoiceStatus'))$('agentVoiceStatus').textContent='پاسخ صوتی خاموش شد.'}else{refreshAgentVoiceStatus();sayAgentText('سلام. صدای دستیار BOKAN فعال است.')}});
+ $('agentVoiceTestBtn')?.addEventListener('click',()=>sayAgentText('سلام. این یک آزمایش صدای دستیار بوکان است. اگر این جمله را می‌شنوی، خروجی صوتی فعال است.'));
+ for(const [id,out] of [['agentVoiceRate','agentVoiceRateOut'],['agentVoicePitch','agentVoicePitchOut']])$(id)?.addEventListener('input',e=>{set(out,Number(e.target.value).toFixed(2))});
+ function agentSay(message,kind='agent-system'){
  const log=$('mobileAgentLog');if(!log)return;
  const item=document.createElement('div');item.className='agent-message '+kind;item.textContent=message;log.appendChild(item);log.scrollTop=log.scrollHeight;if(kind!=='agent-user'&&kind!=='agent-warning')sayAgentText(message);
 }
