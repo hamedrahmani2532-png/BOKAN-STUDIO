@@ -48,3 +48,8 @@ console.log('PASS: continuous/interim recognition is wired and helper is loaded/
 assert.match(client,/agentStopFinalizeTimer=window\.setTimeout\(\(\)=>\{agentStopFinalizeTimer=null;if\(!agentSpeechFinalized\)submitAgentTranscript\(\)\},1200\)/);
 assert.match(client,/try\{await agentRun\(transcript\)\}/);
 console.log('PASS: stopping speech auto-submits even if recognition onend is delayed');
+
+assert.match(client,/function scheduleAgentSpeechAutoSubmit\(\)/);
+assert.match(client,/\},1700\)/);
+assert.match(client,/if\(view\.finalText\)\{agentRestartAttempts=0;scheduleAgentSpeechAutoSubmit\(\)\}/);
+console.log('PASS: final speech is automatically submitted after 1.7 seconds of silence');
