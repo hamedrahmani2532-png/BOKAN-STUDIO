@@ -1,6 +1,6 @@
-import test from 'node:test';
-import assert from 'node:assert/strict';
-import {createServer} from '../server.js';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const {createServer} = require('../server.js');
 
 test('private TV requires both server-side PINs and grants only the selected channel',async()=>{
  process.env.PRIVATE_TV_FIRST_PIN='test-first-secret';
