@@ -76,7 +76,7 @@ function parseReply(raw){
 async function interpret(message,context={}){
  if(!ready||!engine)throw Error('مغز هوشمند هنوز بارگذاری نشده است.');
  const system=window.BokanPersona?.systemPrompt||'تو دستیار گفت‌وگویی BOKAN STUDIO هستی؛ ابتدا مکالمه را بفهم، در ابهام سؤال بپرس و فقط فرمان‌های مجاز را اجرا کن.';
- const user='وضعیت کوتاه استودیو: '+JSON.stringify(context)+'\\nپیام کاربر: '+String(message).slice(0,1800)+'\\nپاسخ را طبیعی و فارسی بنویس. خروجی را به شکل یک شیء JSON بده: {\"reply\":\"متن طبیعی پاسخ\",\"command\":null}. فقط اگر کاربر صریحاً فرمان اجرایی داده، command را یکی از فرمان‌های مجاز قرار بده؛ در غیر این صورت null باشد. برای set_reverb مقدار عددی value را هم اضافه کن. سلام، احوالپرسی، پرسش توانایی و سؤال نظری هرگز فرمان نیستند.';
+ const user='وضعیت کوتاه استودیو: '+JSON.stringify(context)+'\nپیام کاربر: '+String(message).slice(0,1800)+'\nپاسخ را طبیعی و فارسی بنویس. خروجی را به شکل یک شیء JSON بده: {\"reply\":\"متن طبیعی پاسخ\",\"command\":null}. فقط اگر کاربر صریحاً فرمان اجرایی داده، command را یکی از فرمان‌های مجاز قرار بده؛ در غیر این صورت null باشد. برای set_reverb مقدار عددی value را هم اضافه کن. سلام، احوالپرسی، پرسش توانایی و سؤال نظری هرگز فرمان نیستند.';
  const result=await engine.chat.completions.create({messages:[{role:'system',content:system},{role:'user',content:user}],temperature:0.45,top_p:0.8,max_tokens:384,extra_body:{enable_thinking:false}});
  return parseReply(result.choices?.[0]?.message?.content||'');
 }
