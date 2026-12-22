@@ -37,3 +37,25 @@ test('unknown request returns a useful creative brief without claiming generatio
  assert.match(out,/مرز اجرایی/);
  assert.match(out,/تولید کامل موسیقی/);
 });
+
+
+test('agent treats owner introduction as conversation, not music design',()=>{
+ const r=core.understand('من رحمانی هستم مالک تو');
+ assert.equal(r.intent,'conversation');
+ assert.match(r.reply,/مالک|معرفی|خوش آمدید/);
+ assert.doesNotMatch(core.format(r),/سه معماری پیشنهادی/);
+});
+test('greetings and thanks do not become creative briefs',()=>{
+ assert.equal(core.understand('سلام').intent,'conversation');
+ assert.equal(core.understand('ممنون').intent,'conversation');
+});
+test('ambiguous ordinary statement asks for clarification instead of inventing music',()=>{
+ const r=core.understand('امروز می‌خواهم درباره یک موضوع صحبت کنم');
+ assert.equal(r.intent,'conversation');
+ assert.match(r.reply,/منظورت|درخواست/);
+});
+test('explicit music structure request remains a creative brief',()=>{
+ const r=core.understand('برای این ایده چه ساختاری پیشنهاد می‌کنی؟');
+ assert.equal(r.intent,'creative_brief');
+ assert.equal(r.options.length,3);
+});
