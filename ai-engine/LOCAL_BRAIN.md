@@ -22,7 +22,7 @@ If WebGPU or a compatible model build is unavailable, the assistant keeps its ex
 - Qwen3-1.7B is a compact general language model, not a model fine-tuned specifically on maqam theory or audio perception.
 - The model interprets the user's text; it does not directly listen to raw audio or analyze an uploaded audio waveform. Existing BOKAN DSP and analysis modules remain responsible for audio measurements.
 - WebGPU support, available GPU memory, browser cache quotas, and speech recognition language coverage vary by device/browser.
-- The model must be downloaded once; the initial download is substantial and should be done on Wi-Fi with adequate free storage.
+- The model must be downloaded once; the initial download is substantial and should be done on Wi-Fi with adequate free storage. The loader checks the selected model build against the adapter's supported WebGPU features, reports worker startup failures, and stops waiting after 60 seconds instead of leaving the UI indefinitely in a loading state.
 
 
 ## Owner identity and conversational behavior
