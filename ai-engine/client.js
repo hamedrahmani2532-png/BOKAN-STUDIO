@@ -166,7 +166,22 @@ window.BokanMobileAgent={run:agentRun,getStatus:()=>({file:state.file?.name||nul
 $('mobileAgentForm')?.addEventListener('submit',async e=>{e.preventDefault();const input=$('mobileAgentInput'),value=input?.value||'';if(!value.trim())return;input.value='';try{await agentRun(value)}catch(err){agentSay('اجرای فرمان با خطا روبه‌رو شد: '+err.message,'agent-warning')}});
 document.querySelectorAll('[data-agent-command]').forEach(button=>button.addEventListener('click',async()=>{try{await agentRun(button.dataset.agentCommand)}catch(err){agentSay('خطا: '+err.message,'agent-warning')}}));
 
-window.BokanAudioState={getBuffer:()=>state.buffer,getFile:()=>state.file};
+
+let agentRecognition=null,agentListening=false;
+function setupAgentSpeechInput(){
+ const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
+ const button=$('agentMicBtn'),input=$('mobileAgentInput'),status=$('agentVoiceStatus');
+ if(!button)return;
+ if(!SpeechRecognition){button.disabled=true;button.title='تشخیص گفتار در این مرورگر پشتیبانی نمی‌شود';if(status)status.textContent+=' · ورودی صوتی در این مرورگر پشتیبانی نمی‌شود؛ از Chrome استفاده کن.';return}
+ agentRecognition=new SpeechRecognition();agentRecognition.lang='fa-IR';agentRecognition.continuous=false;agentRecognition.interimResults=false;agentRecognition.maxAlternatives=1;
+ agentRecognition.onstart=()=>{agentListening=true;button.textContent='■ توقف';button.classList.add('recording');if(status)status.textContent='در حال شنیدن فرمان فارسی…'};
+ agentRecognition.onresult=async event=>{const transcript=event.results?.[0]?.[0]?.transcript?.trim();if(!transcript)return;input.value=transcript;if(status)status.textContent='فرمان دریافت شد؛ در حال اجرا…';try{await agentRun(transcript)}catch(error){agentSay('اجرای فرمان صوتی ناموفق بود: '+error.message,'agent-warning')}};
+ agentRecognition.onerror=event=>{if(status)status.textContent=event.error==='not-allowed'?'دسترسی میکروفون داده نشد؛ مجوز سایت را در مرورگر فعال کن.':'خطای تشخیص گفتار: '+event.error};
+ agentRecognition.onend=()=>{agentListening=false;button.textContent='🎙 صحبت';button.classList.remove('recording');if(status&&status.textContent==='در حال شنیدن فرمان فارسی…')status.textContent='برای فرمان صوتی، دکمه صحبت را بزن.'};
+ button.addEventListener('click',()=>{if(agentListening){agentRecognition.stop();return}try{agentRecognition.start()}catch(error){if(status)status.textContent='میکروفون آماده نیست؛ دوباره تلاش کن.'}});
+}
+setupAgentSpeechInput();
+\nwindow.BokanAudioState={getBuffer:()=>state.buffer,getFile:()=>state.file};
 set('aiOverallStatus','پردازش محلی مرورگر');
 set('aiConnectionHint','بدون اتصال به رایانه، حساب ابری یا کلید API؛ فایل صوتی روی همین گوشی پردازش می‌شود.');
 set('aiEngineNotes','هسته پردازش موبایل فعال است. این نسخه تحلیل و افکت‌های پایه را در مرورگر اجرا می‌کند؛ جداسازی Stem و تولید مولد موسیقی هنوز فعال نیستند.');
