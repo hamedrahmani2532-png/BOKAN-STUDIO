@@ -72,14 +72,9 @@ if(tvPane){
    privateGateUnlocked=true;
    $('#mcPrivateStageTwo').classList.add('mc-hidden');
    $('#mcPrivateCodeTwo').value='';
-   const chosen=tvEntries.find(x=>x.privateId===selectedPrivateChannel);
-   $('#mcPrivateError').textContent=chosen?.url?'مجوز صادر شد؛ کانال در حال پخش است.':'رمز صحیح است؛ برای این کانال هنوز نشانی استریم ثبت نشده. آدرس مجاز کانال را در کادر آدرس پخش وارد کن.';
-   if(chosen?.url){
-    $('#mcReceiverUrl').value=chosen.url;
-    connectTv(chosen.url);
-   }else{
-    $('#mcReceiverUrl').focus();
-   }
+   const chosen=privateTvEntries.find(x=>x.privateId===selectedPrivateChannel);
+   $('#mcPrivateSelected').textContent=(chosen?.title||'کانال خصوصی')+' باز شد.';
+   $('#mcPrivateError').textContent='هر دو رمز تأیید شدند؛ دسترسی این کانال باز است. برای پخش تصویر، نشانی استریم باید جداگانه ثبت شود.';
   }else{
    $('#mcPrivateCodeTwo').value='';
    $('#mcPrivateError').textContent='رمز مرحله دوم صحیح نیست.';
