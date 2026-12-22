@@ -44,7 +44,7 @@ function vowelType(g,dialect){
 }
 function syllabifyMarked(gs,dialect){
  const nuclei=[];
- for(let i=0;i<gs.length;i++){const v=vowelType(gs[i],dialect);if(v)nuclei.push({i,v})}
+ for(let i=0;i<gs.length;i++){const v=vowelType(gs[i],dialect);if(!v)continue;const previous=i>0?marksOf(gs[i-1]).some(m=>m.kind==='short-vowel'):false;if(LONG.has(baseOf(gs[i]))&&previous){if(nuclei.length)nuclei[nuclei.length-1].v={...nuclei[nuclei.length-1].v,long:true};continue}nuclei.push({i,v})}
  if(!nuclei.length)return {syllables:[],confidence:'low',reason:'در این واژه هستهٔ واکه‌ایِ آشکار پیدا نشد؛ واکه‌های کوتاه ممکن است در خط نوشته نشده باشند.'};
  const cuts=[0];
  for(let n=0;n<nuclei.length-1;n++){
