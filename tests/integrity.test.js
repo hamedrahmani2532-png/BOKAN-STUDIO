@@ -111,6 +111,13 @@ test('mobile studio agent UI and command execution are wired', () => {
   for (const capability of ['window.BokanMobileAgent', 'async function agentRun', 'await analyze()', 'await render()', 'bokan-agent-master.wav', 'const agentPersona=', 'speechSynthesis', 'SpeechSynthesisUtterance', 'chooseAgentVoice']) {
     assert.ok(client.includes(capability), 'missing agent capability ' + capability);
   }
+  assert.ok(client.includes('speechErrorMessage'));
+  assert.ok(client.includes('window.isSecureContext'));
+  assert.ok(client.includes('service-not-allowed'));
+  assert.ok(client.includes('language-not-supported'));
+  assert.ok(client.includes('synth.resume()'));
+  assert.ok(client.includes('utter.onerror'));
+  assert.ok(client.includes('درخواست دسترسی به میکروفون'));
   assert.ok(client.includes('data-agent-command'));
   assert.ok(!client.includes('fetch('), 'agent must not send user audio to a remote service');
   assert.ok(sw.includes('./ai-engine/client.js'));
