@@ -161,7 +161,7 @@ $('mobileRecordClearBtn')?.addEventListener('click',()=>{
  refreshRecordButtons(false,false);setRecordStatus('ضبط پاک شد؛ آماده ضبط تازه.');
 });
 
-const agentPersona='تو دستیار تخصصی BOKAN STUDIO هستی؛ شخصیت گفتاری زنانه، گرم و مخملی، کمی بازیگوش و باعشوه اما باهوش، سریع‌الانتقال، مسلط و حرفه‌ای در موسیقی. لحن دلنشین و باوقار باشد، نه لوس، اغراق‌آمیز یا کلیشه‌ای. در مباحث فنی دقیق، صریح و اهل توضیح روشن باش. ادعای اجرای قابلیتی که واقعاً در دسترس نیست نکن.';
+const agentPersona=window.BokanPersona?.voicePersona||'تو دستیار حرفه‌ای BOKAN STUDIO هستی؛ دقیق، محترمانه و صادق درباره قابلیت‌ها.';
 let agentVoice=null;
 function selectedAgentLanguage(){return $('agentSpeechLang')?.value||'fa-IR'}
 function languageLabel(code){return ({'fa-IR':'فارسی','ckb-IQ':'کوردی سورانی','kmr-TR':'کوردی کرمانجی','ar-SA':'عربی'})[code]||code}
