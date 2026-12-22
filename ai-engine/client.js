@@ -300,18 +300,6 @@ function speechErrorMessage(code){
  };
  return messages[code]||('خطای تشخیص گفتار: '+(code||'نامشخص'));
 }
-function speechErrorMessage(code){
- const messages={
-  'not-allowed':'مجوز میکروفون یا تشخیص گفتار رد شده است؛ مجوز Microphone این سایت را در تنظیمات مرورگر فعال کن.',
-  'service-not-allowed':'سرویس تشخیص گفتار مرورگر اجازه اجرا نداد.',
-  'audio-capture':'میکروفون در دسترس نیست یا برنامه دیگری آن را در اختیار گرفته است.',
-  'no-speech':'صدایی تشخیص داده نشد؛ واضح صحبت کن و دوباره امتحان کن.',
-  'network':'ارتباط سرویس تشخیص گفتار قطع است. این قابلیت ممکن است به اینترنت و سرویس مرورگر وابسته باشد.',
-  'language-not-supported':'زبان انتخاب‌شده توسط سرویس تشخیص گفتار این مرورگر پشتیبانی نمی‌شود.',
-  'aborted':'شنیدن صدا متوقف شد.'
- };
- return messages[code]||('خطای تشخیص گفتار: '+(code||'نامشخص'));
-}
 async function testAgentMicrophone(){
  const button=$('agentMicTestBtn'),meter=$('agentMicMeter'),status=$('agentVoiceStatus');
  if(!navigator.mediaDevices?.getUserMedia){if(meter)meter.textContent='دسترسی آزمایش میکروفون در این مرورگر موجود نیست؛ از HTTPS و مرورگر به‌روز استفاده کن.';return}
