@@ -170,7 +170,7 @@ const agentPersona=window.BokanPersona?.voicePersona||'تو دستیار حرف�
   const voices=window.speechSynthesis.getVoices()||[];
   const prefix=String(lang).split('-')[0].toLowerCase();
   const matches=voices.filter(v=>String(v.lang||'').split('-')[0].toLowerCase()===prefix);
-  return matches.find(v=>/female|woman|zira|sara|samantha|natural|premium|ava/i.test(v.name))||matches[0]||voices.find(v=>String(v.lang||'').startsWith('en'))||voices[0]||null;
+  return matches.find(v=>/female|woman|zira|sara|samantha|natural|premium|ava/i.test(v.name))||matches[0]||null;
  }
  function sayAgentText(message){
   const status=$('agentVoiceStatus');
@@ -189,7 +189,10 @@ const agentPersona=window.BokanPersona?.voicePersona||'تو دستیار حرف�
   try{
    synth.cancel();
    synth.resume();
-   window.setTimeout(()=>{try{synth.speak(utter);if(status)status.textContent='درخواست پخش صدای دستیار ارسال شد…'}catch(error){if(status)status.textContent='اجرای صدای دستیار ناموفق بود: '+error.message}},100);
+   synth.speak(utter);
+   if(status)status.textContent=agentVoice
+    ?'درخواست پخش صدای '+languageLabel(lang)+' ارسال شد…'
+    :'صدای اختصاصی '+languageLabel(lang)+' روی دستگاه پیدا نشد؛ تلاش با زبان انتخاب‌شده انجام می‌شود…';
   }catch(error){if(status)status.textContent='موتور گفتار اجرا نشد: '+error.message}
  }
  function refreshAgentVoiceStatus(){
