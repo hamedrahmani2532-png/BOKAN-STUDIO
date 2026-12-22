@@ -250,8 +250,13 @@ async function agentRun(raw,options={}){
  if(/پخش|گوش بده|بشنو/.test(q)){if(!hasFile){agentSay('فایلی برای پخش وجود ندارد. ابتدا فایل صوتی انتخاب کن.','agent-warning');return}await audioContext().resume();preview(state.processed||state.buffer);agentSay(state.processed?'نسخه پردازش‌شده در حال پخش است.':'نسخه اصلی در حال پخش است.');return}
  if(/(?:خروجی|دانلود|ذخیره).*(?:wav|صدا|فایل)|wav/.test(q)){if(!hasFile){agentSay('ابتدا فایل صوتی انتخاب کن.','agent-warning');return}const b=state.processed||await render();download(wavBlob(b),'bokan-agent-master.wav');agentSay('فایل WAV ساخته شد و دانلود آن آغاز شد.');return}
  if(/(?:وضعیت|فایل فعلی|چه فایلی)/.test(q)){agentSay(hasFile?'فایل فعلی: '+state.file.name+'، مدت '+fmtTime(state.buffer.duration)+'، '+state.buffer.sampleRate+' هرتز، '+state.buffer.numberOfChannels+' کانال.':'هنوز فایلی انتخاب نشده است.');return}
+ if(reasoning?.intent==='conversation'){
+  const fallback=reasoning.reply||'پیامت را دریافت کردم. برای گفت‌وگوی آزاد باید موتور مکالمه‌ای را فعال کنی؛ اما می‌توانم فرمان‌های مشخص استودیو را همین حالا اجرا کنم.';
+  agentSay(fallback,'agent-system');
+  return;
+ }
  if(reasoning){agentSay(window.BokanAgentCore.format(reasoning),'agent-system');return}
- agentSay('این فرمان را هنوز نمی‌شناسم. لطفاً هدف را دقیق‌تر بیان کن.','agent-warning');
+ agentSay('پیامت دریافت شد، اما هنوز مسیر مناسبی برای پاسخ به آن پیدا نکردم. لطفاً درخواستت را کمی روشن‌تر بنویس.','agent-warning');
 }
 window.BokanMobileAgent={run:agentRun,getStatus:()=>({file:state.file?.name||null,duration:state.buffer?.duration||null,processed:!!state.processed}),persona:agentPersona};
 $('mobileAgentForm')?.addEventListener('submit',async e=>{e.preventDefault();const input=$('mobileAgentInput'),value=input?.value||'';if(!value.trim())return;input.value='';try{await agentRun(value)}catch(err){agentSay('اجرای فرمان با خطا روبه‌رو شد: '+err.message,'agent-warning')}});
