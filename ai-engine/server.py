@@ -1,10 +1,11 @@
 """BOKAN STUDIO optional local AI/audio engine."""
 from __future__ import annotations
-import os, shutil, subprocess, tempfile
+import io, os, shutil, subprocess, tempfile, zipfile
 from pathlib import Path
 from typing import Optional
 import httpx, librosa, numpy as np, soundfile as sf
 from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi.responses import StreamingResponse
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
@@ -126,7 +127,13 @@ async def separate(file: UploadFile = File(...)):
                  for stem in ("vocals", "no_vocals") if (result_dir / f"{stem}.wav").exists()}
         if len(stems) != 2:
             raise HTTPException(502, "Demucs اجرا شد اما خروجی‌های مورد انتظار پیدا نشد.")
-        return {"ok": True, "stems": stems, "message": "جداسازی انجام شد؛ خروجی‌ها در فضای موقت این درخواست هستند. اتصال دانلود در رابط کاربری مرحله بعد اضافه می‌شود."}
+        archive = io.BytesIO()
+        with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as bundle:
+            for stem in ("vocals", "no_vocals"):
+                bundle.write(result_dir / f"{stem}.wav", arcname=f"{stem}.wav")
+        archive.seek(0)
+        return StreamingResponse(archive, media_type="application/zip",
+            headers={"Content-Disposition": 'attachment; filename="bokan-stems.zip"'})
 
 @app.post("/api/denoise")
 async def denoise(file: UploadFile = File(...)):
@@ -146,5 +153,8 @@ async def denoise(file: UploadFile = File(...)):
             sf.write(output, cleaned, sr, subtype="PCM_24")
         except Exception as exc:
             raise HTTPException(422, f"کاهش نویز انجام نشد: {str(exc)[:300]}")
-        return {"ok": True, "sample_rate": int(sr), "channels": int(cleaned.shape[1]), "output_bytes": int(output.stat().st_size),
-                "message": "پردازش انجام شد؛ اتصال دانلود فایل در رابط کاربری مرحله بعد اضافه می‌شود."}
+        result = io.BytesIO()
+        sf.write(result, cleaned, sr, format="WAV", subtype="PCM_24")
+        result.seek(0)
+        return StreamingResponse(result, media_type="audio/wav",
+            headers={"Content-Disposition": 'attachment; filename="bokan-denoised.wav"'})
