@@ -513,10 +513,15 @@ function setupAgentSpeechInput(){
    agentStopRequested=true;
    if(status)status.textContent='در حال پایان دادن به شنود و نهایی‌سازی متن…';
    if(agentRestartTimer){clearTimeout(agentRestartTimer);agentRestartTimer=null;submitAgentTranscript();return}
-   try{agentRecognition.stop()}catch(error){if(status)status.textContent='توقف دریافت گفتار ناموفق بود: '+error.message;submitAgentTranscript()}
+   try{
+    agentRecognition.stop();
+    if(agentStopFinalizeTimer)clearTimeout(agentStopFinalizeTimer);
+    agentStopFinalizeTimer=window.setTimeout(()=>{agentStopFinalizeTimer=null;if(!agentSpeechFinalized)submitAgentTranscript()},1200);
+   }catch(error){if(status)status.textContent='توقف دریافت گفتار ناموفق بود: '+error.message;submitAgentTranscript()}
    return;
   }
   try{
+   if(agentStopFinalizeTimer){clearTimeout(agentStopFinalizeTimer);agentStopFinalizeTimer=null}
    agentTranscript.reset();agentSpeechFinalized=false;agentStopRequested=false;agentFatalSpeechError='';agentRestartAttempts=0;
    if(input){input.value='';input.dispatchEvent(new Event('input',{bubbles:true}))}
    agentRecognition.lang=SPEECH_RECOGNITION_LANGUAGE;
