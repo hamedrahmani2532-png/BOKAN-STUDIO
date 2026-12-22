@@ -203,5 +203,7 @@ test('low-confidence conversational messages can reach the local language model'
   const client=read('ai-engine/client.js');
   assert.ok(client.includes("reasoning?.intent==='conversation'&&Number(reasoning.confidence||0)>=0.9"));
   assert.ok(client.includes("if(!explicit[intent.command]?.test(raw))"));
-  assert.ok(client.includes("reasoning?.intent==='conversation'&&Number(reasoning.confidence||0)<0.9&&window.BokanLocalBrain?.isReady()"));
+  assert.ok(client.includes("(['conversation','explain']).includes(reasoning?.intent)"));
+  assert.ok(client.includes("reasoning?.intent==='explain'"));
+  assert.ok(client.includes("پیامت را دریافت کردم"));
 });
