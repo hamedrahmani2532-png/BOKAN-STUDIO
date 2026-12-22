@@ -11,7 +11,7 @@ This optional backend runs on the user's own machine. The GitHub Pages/PWA front
 | Vocal / accompaniment separation | Demucs htdemucs | Optional endpoint; requires separate Demucs install |
 | Noise reduction | noisereduce | Endpoint included in requirements |
 
-Pitch-class ranking is not definitive key or maqam detection. Separation and denoise currently process to temporary server-side files and return metadata; persistent download handoff and front-end controls are the next integration step. The service does not claim these outputs are downloadable from the web UI yet.
+Pitch-class ranking is not definitive key or maqam detection. The BOKAN interface now has a dedicated **موتورهای هوشمند** page: it checks engine health, sends prompts to the local assistant, submits audio for analysis, and downloads Demucs stems as a ZIP or denoised audio as WAV. Run the backend on the same computer that opens the web interface. The browser communicates with `127.0.0.1:8765`; the default CORS list includes the project's GitHub Pages origin and local development origins.
 
 ## Install
 
@@ -52,8 +52,8 @@ Open http://127.0.0.1:8765/health to inspect which engines are actually availabl
 - GET /health — runtime and dependency status.
 - POST /api/assistant — JSON: {"message":"..."}; sends requests to local Ollama.
 - POST /api/analyze — multipart audio file.
-- POST /api/separate — multipart audio file; Demucs two-stem vocals separation.
-- POST /api/denoise — multipart audio file; noisereduce.
+- POST /api/separate — multipart audio file; downloads a ZIP containing `vocals.wav` and `no_vocals.wav`.
+- POST /api/denoise — multipart audio file; downloads a 24-bit PCM WAV.
 
 Maximum upload size defaults to 150 MB. Set BOKAN_MAX_UPLOAD_MB to change it. Configure BOKAN_OLLAMA_URL, BOKAN_OLLAMA_MODEL, and BOKAN_CORS_ORIGINS through environment variables.
 
