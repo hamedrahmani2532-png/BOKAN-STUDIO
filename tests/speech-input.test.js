@@ -40,7 +40,7 @@ const html=fs.readFileSync(require('node:path').join(__dirname,'../index.html'),
 const sw=fs.readFileSync(require('node:path').join(__dirname,'../sw.js'),'utf8');
 assert.match(client,/agentRecognition\.continuous=true/);
 assert.match(client,/agentRecognition\.interimResults=true/);
-assert.match(client,/agentTranscript\.finish\(\)/);
+assert.match(client,/agentTranscript\?\.finish\?\.\(\)/);
 assert.ok(html.indexOf('ai-engine/speech-input-core.js')<html.indexOf('ai-engine/client.js'),'transcript helper must load before client');
 assert.ok(sw.includes("'./ai-engine/speech-input-core.js'"),'service worker must precache transcript helper');
 console.log('PASS: continuous/interim recognition is wired and helper is loaded/cached');
