@@ -1,4 +1,4 @@
-const CACHE='bokan-studio-v2-2-0';
+const CACHE='bokan-studio-v2-2-1';
 const ASSETS=['./','./index.html','./styles.css','./core.js','./app.js','./snow.js','./manifest.webmanifest','./favicon.svg','./icons/icon-192.png','./icons/icon-512.png','./pro/pro.css','./pro/model.js','./pro/wav.js','./pro/dsp.js','./pro/analysis.js','./pro/sequencer.js','./pro/mixer.js','./pro/store.js','./pro/recorder.js','./pro/workspace.js','./pro/gate-worklet.js'];
 self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS)))});
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
