@@ -163,3 +163,13 @@ test('local AI engine setup and launcher helpers are present', () => {
     assert.ok(exists(file), 'missing engine setup file ' + file);
   }
 });
+
+
+test('Media Center has no exposed client-side TV PIN or embedded stream token', () => {
+  const media = read('media.js');
+  assert.ok(media.includes('BOKAN SATELLITE TV') === false, 'obsolete fake password gate must be removed');
+  assert.ok(!media.includes('2532'), 'TV PIN must not be embedded in public JavaScript');
+  assert.ok(!media.includes('onetv202'), 'provider token must not be embedded in public JavaScript');
+  assert.ok(media.includes('توجه امنیتی'));
+  assert.ok(media.includes('mcTvConnect'));
+});
