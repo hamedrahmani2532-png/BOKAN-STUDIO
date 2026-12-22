@@ -235,6 +235,15 @@ function setupAgentSpeechInput(){
  button.addEventListener('click',()=>{if(agentListening){agentRecognition.stop();return}try{agentRecognition.start()}catch(error){if(status)status.textContent='میکروفون آماده نیست؛ دوباره تلاش کن.'}});
 }
 setupAgentSpeechInput();
+const agentQuickOpen=$('agentQuickOpen');
+agentQuickOpen?.addEventListener('click',()=>{
+ document.querySelector('[data-page="ai"]')?.click();
+ window.setTimeout(()=>{
+  document.querySelector('.mobile-agent-panel')?.scrollIntoView({behavior:'smooth',block:'center'});
+  $('mobileAgentInput')?.focus({preventScroll:true});
+ },220);
+});
+
 
 window.BokanAudioState={getBuffer:()=>state.buffer,getFile:()=>state.file};
 set('aiOverallStatus','پردازش محلی مرورگر');
