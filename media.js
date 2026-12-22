@@ -20,40 +20,73 @@ page.innerHTML=`
 const pager=$('#bookPager');main.insertBefore(page,pager||main.querySelector('footer'));
 const tvPane=$('[data-pane="tv"]',page);
 let privateGateUnlocked=false;
-let privateChannelContent=null;
-function lockPrivateChannels(){
+let privateNamesRevealed=false;
+let selectedPrivateChannel='';
+let privateGateElement=null;
+function resetPrivateGate(){
  privateGateUnlocked=false;
- if(privateChannelContent)privateChannelContent.classList.add('mc-hidden');
- const gate=$('#mcPrivateGate',page);
- if(gate){gate.classList.remove('mc-hidden');gate.dataset.stage='1';$('#mcPrivateStageOne',gate)?.classList.remove('mc-hidden');$('#mcPrivateChannelList',gate)?.classList.add('mc-hidden');$('#mcPrivateStageTwo',gate)?.classList.add('mc-hidden');$('#mcPrivateCodeOne',gate).value='';$('#mcPrivateCodeTwo',gate).value='';$('#mcPrivateError',gate).textContent='';}
+ privateNamesRevealed=false;
+ selectedPrivateChannel='';
+ if(privateGateElement){
+  $('#mcPrivateChannelList',privateGateElement)?.classList.add('mc-hidden');
+  $('#mcPrivateStageOne',privateGateElement)?.classList.remove('mc-hidden');
+  $('#mcPrivateStageTwo',privateGateElement)?.classList.add('mc-hidden');
+  $('#mcPrivateCodeOne',privateGateElement).value='';
+  $('#mcPrivateCodeTwo',privateGateElement).value='';
+  $('#mcPrivateError',privateGateElement).textContent='';
+ }
 }
 if(tvPane){
- const notice=document.createElement('p');
- notice.className='mc-help';
- notice.setAttribute('role','note');
- notice.textContent='قفل دو مرحله‌ای این صفحه فقط یک مانع نمایشی در مرورگر است؛ چون سایت روی GitHub Pages عمومی است، رمزها در کد قابل استخراج‌اند و این روش حفاظت واقعی از لینک‌ها یا پخش ایجاد نمی‌کند.';
- privateChannelContent=document.createElement('div');
- privateChannelContent.id='mcPrivateChannelContent';
- privateChannelContent.className='mc-hidden';
- while(tvPane.firstChild)privateChannelContent.appendChild(tvPane.firstChild);
  const gate=document.createElement('section');
  gate.className='mc-private-folder';
  gate.id='mcPrivateGate';
- gate.dataset.stage='1';
- gate.innerHTML='<div class="mc-private-folder-head"><span class="mc-private-folder-icon">▣</span><div><b>کانال خصوصی</b><small>ورود دو مرحله‌ای</small></div><span class="mc-private-lock">قفل‌شده</span></div><p class="mc-help">رمز اول فقط نام کانال‌ها را نمایش می‌دهد؛ برای پخش، رمز دوم لازم است.</p><form id="mcPrivateStageOne" class="mc-private-form"><label>رمز مرحله اول<input id="mcPrivateCodeOne" type="password" inputmode="text" autocomplete="off" dir="ltr" placeholder="رمز اول" required></label><button class="mc-btn" type="submit">نمایش کانال‌ها</button></form><div id="mcPrivateChannelList" class="mc-private-channel-list mc-hidden"><button type="button" class="mc-private-channel" data-private-channel="1">کانال خصوصی ۱ <span>انتخاب کانال ←</span></button><button type="button" class="mc-private-channel" data-private-channel="2">کانال خصوصی ۲ <span>انتخاب کانال ←</span></button></div><form id="mcPrivateStageTwo" class="mc-private-form mc-hidden"><div id="mcPrivateSelected" class="mc-private-selected"></div><label>رمز مرحله دوم<input id="mcPrivateCodeTwo" type="password" inputmode="text" autocomplete="off" dir="ltr" placeholder="رمز دوم" required></label><button class="mc-btn" type="submit">تأیید و بازکردن پخش</button><button class="mc-btn secondary" id="mcPrivateBack" type="button">بازگشت به فهرست</button></form><div id="mcPrivateError" class="mc-status" role="status" aria-live="polite"></div>';
- tvPane.append(gate,privateChannelContent);
- const firstCard=privateChannelContent.querySelector('.mc-card');
- if(firstCard)firstCard.prepend(notice);
- let selectedPrivateChannel='';
- $('#mcPrivateStageOne').addEventListener('submit',e=>{e.preventDefault();if($('#mcPrivateCodeOne').value==='2532RH'){$('#mcPrivateStageOne').classList.add('mc-hidden');$('#mcPrivateChannelList').classList.remove('mc-hidden');$('#mcPrivateCodeOne').value='';$('#mcPrivateError').textContent='فهرست دو کانال نمایش داده شد؛ یکی را انتخاب کن.'}else{$('#mcPrivateCodeOne').value='';$('#mcPrivateError').textContent='رمز مرحله اول صحیح نیست.'}});
- $('[data-private-channel]',gate).forEach(b=>b.addEventListener('click',()=>{selectedPrivateChannel=b.dataset.privateChannel;$('#mcPrivateChannelList').classList.add('mc-hidden');$('#mcPrivateStageTwo').classList.remove('mc-hidden');$('#mcPrivateSelected').textContent='کانال انتخاب‌شده: '+(selectedPrivateChannel==='1'?'کانال خصوصی ۱':'کانال خصوصی ۲');$('#mcPrivateCodeTwo').focus();$('#mcPrivateError').textContent='برای فعال‌شدن پخش، رمز دوم را وارد کن.'}));
- $('#mcPrivateBack').addEventListener('click',()=>{$('#mcPrivateStageTwo').classList.add('mc-hidden');$('#mcPrivateChannelList').classList.remove('mc-hidden');$('#mcPrivateCodeTwo').value='';$('#mcPrivateError').textContent=''});
- $('#mcPrivateStageTwo').addEventListener('submit',e=>{e.preventDefault();if($('#mcPrivateCodeTwo').value==='2533RH'&&selectedPrivateChannel){privateGateUnlocked=true;privateChannelContent.classList.remove('mc-hidden');gate.classList.add('mc-hidden');$('#mcPrivateCodeTwo').value='';$('#mcPrivateError').textContent=''}else{$('#mcPrivateCodeTwo').value='';$('#mcPrivateError').textContent='رمز مرحله دوم صحیح نیست.'}});
+ gate.innerHTML='<div class="mc-private-folder-head"><span class="mc-private-folder-icon">▣</span><div><b>دو کانال خصوصی</b><small>در انتهای فهرست کانال‌ها</small></div><span class="mc-private-lock">قفل‌شده</span></div><p class="mc-help">رمز اول نام دو کانال را به انتهای فهرست اضافه می‌کند. پس از انتخاب هرکدام، رمز دوم برای مجوز پخش درخواست می‌شود.</p><form id="mcPrivateStageOne" class="mc-private-form"><label>رمز مرحله اول<input id="mcPrivateCodeOne" type="password" inputmode="text" autocomplete="off" dir="ltr" placeholder="رمز اول" required></label><button class="mc-btn" type="submit">نمایش دو کانال در فهرست</button></form><form id="mcPrivateStageTwo" class="mc-private-form mc-hidden"><div id="mcPrivateSelected" class="mc-private-selected"></div><label>رمز مرحله دوم<input id="mcPrivateCodeTwo" type="password" inputmode="text" autocomplete="off" dir="ltr" placeholder="رمز دوم" required></label><button class="mc-btn" type="submit">تأیید و فعال‌سازی</button><button class="mc-btn secondary" id="mcPrivateBack" type="button">بازگشت</button></form><div id="mcPrivateError" class="mc-status" role="status" aria-live="polite"></div>';
+ privateGateElement=gate;
+ const playlistCard=$('#mcTvChannel')?.closest('.mc-card');
+ if(playlistCard)playlistCard.appendChild(gate);
+ else tvPane.appendChild(gate);
+ $('#mcPrivateStageOne').addEventListener('submit',e=>{
+  e.preventDefault();
+  if($('#mcPrivateCodeOne').value==='2532RH'){
+   privateNamesRevealed=true;
+   $('#mcPrivateStageOne').classList.add('mc-hidden');
+   $('#mcPrivateCodeOne').value='';
+   $('#mcPrivateError').textContent='دو کانال خصوصی به انتهای فهرست اضافه شدند.';
+   renderTvChannels();
+  }else{
+   $('#mcPrivateCodeOne').value='';
+   $('#mcPrivateError').textContent='رمز مرحله اول صحیح نیست.';
+  }
+ });
+ $('#mcPrivateStageTwo').addEventListener('submit',e=>{
+  e.preventDefault();
+  if($('#mcPrivateCodeTwo').value==='2533RH'&&selectedPrivateChannel){
+   privateGateUnlocked=true;
+   $('#mcPrivateStageTwo').classList.add('mc-hidden');
+   $('#mcPrivateCodeTwo').value='';
+   const chosen=tvEntries.find(x=>x.privateId===selectedPrivateChannel);
+   $('#mcPrivateError').textContent=chosen?.url?'مجوز صادر شد؛ کانال در حال پخش است.':'رمز صحیح است؛ برای این کانال هنوز نشانی استریم ثبت نشده. آدرس مجاز کانال را در کادر آدرس پخش وارد کن.';
+   if(chosen?.url){
+    $('#mcReceiverUrl').value=chosen.url;
+    connectTv(chosen.url);
+   }else{
+    $('#mcReceiverUrl').focus();
+   }
+  }else{
+   $('#mcPrivateCodeTwo').value='';
+   $('#mcPrivateError').textContent='رمز مرحله دوم صحیح نیست.';
+  }
+ });
+ $('#mcPrivateBack').addEventListener('click',()=>{
+  selectedPrivateChannel='';
+  $('#mcPrivateStageTwo').classList.add('mc-hidden');
+  $('#mcPrivateError').textContent='برای انتخاب کانال، از فهرست پایین استفاده کن.';
+ });
 }
 
 let current='site',files=[],recordStream=null,recorder=null,recordChunks=[],coverImg=null,reelImg=null,mediaAudioContext=null,mediaAudioSource=null,mediaAudioNodes=[];
 function showMedia(){current=$('.page.active')?.id?.replace('page-','')||'site';$$('.page').forEach(p=>p.classList.remove('active'));page.classList.add('active');nav.classList.add('active');if(pager)pager.classList.add('mc-hidden');window.scrollTo(0,0)}
-function hideMedia(){if(privateGateUnlocked)lockPrivateChannels();page.classList.remove('active');nav.classList.remove('active');if(pager)pager.classList.remove('mc-hidden');const target=$('#page-'+current)||$('#page-site');target.classList.add('active');$$('.nav').forEach(n=>n.classList.toggle('active',n.dataset.page===current));window.scrollTo(0,0)}
+function hideMedia(){if(privateGateUnlocked||privateNamesRevealed)resetPrivateGate();page.classList.remove('active');nav.classList.remove('active');if(pager)pager.classList.remove('mc-hidden');const target=$('#page-'+current)||$('#page-site');target.classList.add('active');$$('.nav').forEach(n=>n.classList.toggle('active',n.dataset.page===current));window.scrollTo(0,0)}
 nav.addEventListener('click',showMedia);$('#mediaCenterOpen')?.addEventListener('click',showMedia);$('#mcBack').onclick=hideMedia;
 $$('.mc-size button',page).forEach(b=>b.onclick=()=>{$$('.mc-size button',page).forEach(x=>x.classList.toggle('active',x===b));page.dataset.size=b.dataset.size});
 $('#mcFullscreen').onclick=()=>{page.classList.toggle('fullscreen');$('#mcFullscreen').textContent=page.classList.contains('fullscreen')?'خروج از تمام‌صفحه':'نمایش تمام‌صفحه'};
@@ -83,6 +116,10 @@ const builtInTvEntries=[
 {title:'GEM Food',group:'سرگرمی',url:'https://d2e40kvaojifd6.cloudfront.net/stream/gem_food/playlist.m3u8'},
 {title:'یورتایم · منبع ۱',group:'فارسی',url:'https://live.yourtime.tv/hls/stream.m3u8'},
 {title:'یورتایم · منبع ۲',group:'فارسی',url:'https://hls.yourtime.live/hls/stream.m3u8'}
+];
+const privateTvEntries=[
+{title:'کانال خصوصی ۱',group:'خصوصی',url:'',privateId:'1'},
+{title:'کانال خصوصی ۲',group:'خصوصی',url:'',privateId:'2'}
 ];
 let playlistTvEntries=[],tvEntries=[...builtInTvEntries],hlsInstance=null;
 function setTvStatus(msg){tvStatus.textContent=msg}
@@ -139,7 +176,8 @@ return entries;
 }
 function renderTvChannels(){
 const q=$('#mcTvSearch').value.trim().toLowerCase();
-const filtered=tvEntries.filter(x=>(x.title+' '+x.group).toLowerCase().includes(q));
+const visibleEntries=privateNamesRevealed?[...tvEntries,...privateTvEntries]:tvEntries;
+const filtered=visibleEntries.filter(x=>(x.title+' '+x.group).toLowerCase().includes(q));
 const previous=tvChannel.value;
 tvChannel.replaceChildren();
 if(!filtered.length){
@@ -178,9 +216,19 @@ setPlaylist(await res.text(),u.href);
 };
 $('#mcTvSearch').oninput=renderTvChannels;
 $('#mcTvPlaySelected').onclick=()=>{
-const a=tvEntries[Number(tvChannel.value)];
-if(a){$('#mcReceiverUrl').value=a.url;connectTv(a.url)}
-else setTvStatus('ابتدا یک کانال از فهرست انتخاب کن.');
+const visibleEntries=privateNamesRevealed?[...tvEntries,...privateTvEntries]:tvEntries;
+const a=visibleEntries[Number(tvChannel.value)];
+if(!a){setTvStatus('ابتدا یک کانال از فهرست انتخاب کن.');return}
+if(a.privateId){
+ selectedPrivateChannel=a.privateId;
+ privateGateUnlocked=false;
+ $('#mcPrivateStageTwo').classList.remove('mc-hidden');
+ $('#mcPrivateSelected').textContent='کانال انتخاب‌شده: '+a.title;
+ $('#mcPrivateError').textContent='برای پخش این کانال، رمز دوم را وارد کن.';
+ $('#mcPrivateCodeTwo').focus();
+ return;
+}
+$('#mcReceiverUrl').value=a.url;connectTv(a.url);
 };
 
 $('#mcCopyCaption').onclick=async()=>{try{await navigator.clipboard.writeText($('#mcCaption').value);$('#mcSocialStatus').textContent='کپشن کپی شد'}catch(e){$('#mcSocialStatus').textContent='کپی خودکار در این مرورگر مجاز نیست.'}};
