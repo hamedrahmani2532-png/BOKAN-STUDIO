@@ -1,10 +1,10 @@
-import http from 'node:http';
-import fs from 'node:fs';
-import path from 'node:path';
-import crypto from 'node:crypto';
-import {fileURLToPath} from 'node:url';
+const http = require('node:http');
+const fs = require('node:fs');
+const path = require('node:path');
+const crypto = require('node:crypto');
 
-const ROOT=path.dirname(fileURLToPath(import.meta.url));
+
+const ROOT=__dirname;
 const MIME={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json; charset=utf-8','.svg':'image/svg+xml','.png':'image/png','.webmanifest':'application/manifest+json','.txt':'text/plain; charset=utf-8','.xml':'application/xml; charset=utf-8','.woff2':'font/woff2'};
 const sessions=new Map();
 const attempts=new Map();
@@ -46,7 +46,7 @@ function cookieHeader(token,req,maxAge=300){
 }
 function clearCookie(req){return cookieHeader('',req,0)}
 
-export function createServer(){
+function createServer(){
  return http.createServer(async(req,res)=>{
   const url=new URL(req.url||'/', 'http://localhost');
   if(req.method==='GET'&&url.pathname==='/healthz')return send(res,200,{ok:true,service:'bokan-private-tv'});
@@ -92,8 +92,10 @@ export function createServer(){
  });
 }
 
-if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
+if(require.main===module){
  const server=createServer();
  const port=Number(process.env.PORT||3000);
  server.listen(port,'0.0.0.0',()=>console.log(`BOKAN STUDIO listening on ${port}`));
 }
+
+module.exports={createServer};
