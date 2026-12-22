@@ -27,3 +27,23 @@ assert.equal(plainGreeting.intent, 'conversation');
 console.log('PASS: mixed greeting + ability question routes to conversation');
 console.log('PASS: explicit music creation command routes to create_music');
 console.log('PASS: plain greeting routes to conversation');
+
+const greeting = core.route('سلام دستیار خوبی؟');
+assert.equal(greeting.route, 'chat');
+assert.equal(greeting.invokeModel, false, 'greetings should be answered before Qwen');
+assert.match(greeting.reply, /آماده‌ام/);
+
+const abilityQuestion = core.route('سلام دستیار خوبم خوبی بلدی موسیقی خوب بسازی');
+assert.equal(abilityQuestion.route, 'chat');
+assert.equal(abilityQuestion.invokeModel, false);
+
+const explicitCommand = core.route('فایل صوتی را تحلیل کن');
+assert.equal(explicitCommand.route, 'command');
+assert.equal(explicitCommand.invokeModel, false);
+
+const unclear = core.route('این رو چطور بهتر کنم؟');
+assert.equal(unclear.invokeModel, true);
+
+console.log('PASS: small talk and ability questions bypass Qwen');
+console.log('PASS: explicit studio commands bypass Qwen');
+console.log('PASS: ambiguous questions may use Qwen for clarification');
