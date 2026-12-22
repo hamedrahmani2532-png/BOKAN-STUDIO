@@ -194,10 +194,20 @@ function agentSay(message,kind='agent-system'){
  const item=document.createElement('div');item.className='agent-message '+kind;item.textContent=message;log.appendChild(item);log.scrollTop=log.scrollHeight;if(kind!=='agent-user'&&kind!=='agent-warning')sayAgentText(message);
 }
 function persianNumber(text){const map={'۰':'0','۱':'1','۲':'2','۳':'3','۴':'4','۵':'5','۶':'6','۷':'7','۸':'8','۹':'9','٫':'.','،':'.'};return Number(String(text).replace(/[۰-۹٫،]/g,c=>map[c]||c))}
-async function agentRun(raw){
+async function agentRun(raw,options={}){
  const q=String(raw||'').trim().toLowerCase();if(!q)return;
  const hasFile=!!state.buffer;
- agentSay(q,'agent-user');
+ if(!options.hideUser)agentSay(raw,'agent-user');
+ if(!options.skipBrain&&window.BokanLocalBrain?.isReady()){
+  try{
+   const intent=await window.BokanLocalBrain.interpret(raw,{hasFile,fileName:state.file?.name||null,duration:state.buffer?.duration||null});
+   if(intent.route==='command'){
+    const commands={analyze:'فایل صوتی را تحلیل کن',effects:'افکت‌شناسی فایل',phonetics:'تحلیل آواشناسی',open_composer:'برو به آهنگ‌ساز',open_projects:'برو به پروژه‌ها',open_library:'برو به کتابخانه',choose_file:'فایل را انتخاب کن',set_reverb:'ریورب را روی '+intent.value+' درصد تنظیم کن',reset_fx:'افکت‌ها را بازنشانی کن',render:'پردازش را اجرا کن',play:'فایل را پخش کن',export_wav:'خروجی WAV بگیر',status:'وضعیت فایل فعلی را بگو',help:'راهنما'};
+    const normalized=commands[intent.command];
+    if(normalized){await agentRun(normalized,{skipBrain:true,hideUser:true});return}
+   }else if(intent.reply){agentSay(intent.reply);return}
+  }catch(error){agentSay('مغز هوشمند موقتاً در دسترس نیست؛ فرمان‌های پایه همچنان فعال‌اند. '+(error.message||''),'agent-warning')}
+ }
  const reasoning=window.BokanAgentCore?.understand(raw,{hasFile})||null;
  if(/افکت.?شناسی|شناخت افکت|تحلیل افکت|چه افکت/.test(q)){if(!hasFile){agentSay('برای افکت‌شناسی ابتدا فایل صوتی انتخاب کن.','agent-warning');return}if(!$('effectsAnalyzeBtn')){agentSay('پنل افکت‌شناسی هنوز بارگذاری نشده است.','agent-warning');return}$('effectsAnalyzeBtn').click();agentSay('تحلیل افکت‌ها آغاز شد؛ نتیجه در کارت افکت‌شناسی نمایش داده می‌شود.');return}
  if(/آواشناسی|هجابندی|حرکت.?گذاری|تحلیل هجا/.test(q)){agentSay('متن را در کارت موتور آواشناسی وارد کن و گویش را مشخص کن؛ سپس تحلیل را اجرا کن.');$('phoneticsInput')?.focus();return}
