@@ -64,5 +64,5 @@ function format(d){
  a.push('مرز اجرایی: این هسته درخواست را تحلیل و طرح می‌سازد؛ تولید کامل موسیقی/صدای انسانی و جداسازی Stem هنوز در موتور فعلی فعال نیستند.');
  return a.join('\n\n')
 }
-window.BokanAgentCore={version:'0.1.0',understand,format};
+(typeof window!=='undefined'?window:globalThis).BokanAgentCore={version:'0.1.0',understand,format};
 })();
