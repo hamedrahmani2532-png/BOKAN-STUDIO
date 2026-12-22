@@ -1,0 +1,7 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const source=fs.readFileSync(require('node:path').join(__dirname,'../ai-engine/effects-analysis.js'),'utf8');
+function engine(){const context={window:{},Math,Float32Array,Float64Array};vm.runInNewContext(source,context);return context.window.BokanEffectAnalysis}
+test('effect analysis returns spectral and dynamic evidence',()=>{const p=engine(),sr=16000,n=sr*2,data=new Float32Array(n);for(let i=0;i<n;i++)data[i]=.3*Math.sin(2*Math.PI*440*i/sr);const b={sampleRate:sr,length:n,duration:2,numberOfChannels:1,getChannelData:()=>data};const r=p.analyze(b);assert.ok(r.spectrum.centroidHz>0);assert.ok(Number.isFinite(r.dynamics.crestDb));assert.ok(r.findings.length>0);assert.match(p.format(r),/تحلیل افکت‌شناسی/)});
+test('stereo analysis reports channel correlation',()=>{const p=engine(),sr=8000,n=sr,data=new Float32Array(n),right=new Float32Array(n);for(let i=0;i<n;i++){data[i]=Math.sin(2*Math.PI*220*i/sr);right[i]=data[i]}const b={sampleRate:sr,length:n,duration:1,numberOfChannels:2,getChannelData:c=>c?right:data};const r=p.analyze(b);assert.ok(r.stereo);assert.ok(r.stereo.correlation>.99)});
+test('rejects invalid input',()=>assert.throws(()=>engine().analyze(null),/AudioBuffer/));
