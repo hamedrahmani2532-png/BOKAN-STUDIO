@@ -71,7 +71,7 @@ test('every quick command button works without the model', async () => {
 test('questions are not mistaken for commands', () => {
   const box = client(offline);
   const route = box.context.BokanAssistantArchitecture.route;
-  for (const q of ['چرا پخش کن کار نمی‌کند؟', 'ریورب چیست', 'راهنما درباره مقام حجاز بده', 'تحلیل فایل یعنی چه']) assert.equal(route(q).type, 'conversation', q);
+  for (const q of ['چرا پخش کن کار نمی‌کند؟', 'ریورب چیست', 'راهنما درباره مقام حجاز بده', 'تحلیل فایل یعنی چه', 'یک پخش کننده خوب معرفی کن', 'قبل از اینکه پخش کنم نظرت را بگو', 'یک آهنگ شاد پخش کن', 'رندر کنم بهتر است یا نه', 'درباره تحلیل صداها بگو']) assert.equal(route(q).type, 'conversation', q);
 });
 
 test('a ready model answer is shown, and a typed command quoted by the assistant is not dropped', async () => {
@@ -137,7 +137,6 @@ test('imperfect model output still yields the real reply, never an invented acti
   }
   await assert.rejects(api.interpret('سؤال'));
   assert.equal(requests[0].messages.length, 2);
-  assert.equal(requests[1].messages.length, 4, 'previous turn is sent as context');
 });
 
 test('a Worker crash after loading clears isReady', async () => {

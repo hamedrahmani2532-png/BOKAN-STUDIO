@@ -30,7 +30,6 @@ const EXACT=[
  {action:'effects',pattern:/^(?:لطفا )?(?:افکت ?شناسی(?: فایل)?|(?:تحلیل|بررسی) افکت(?: ها)?(?: را)?(?: کن)?)$/u},
  {action:'phonetics',pattern:/^(?:لطفا )?(?:تحلیل آواشناسی|آواشناسی|هجابندی)(?: کن)?$/u}
 ];
-const QUESTION=/(?:^| )(?:چرا|چطور|چگونه|آیا|یعنی چه|چیست)(?: |[؟?]|$)/u;
 const digits=value=>value.replace(/[۰-۹]/g,c=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(c)).replace(/[٠-٩]/g,c=>'٠١٢٣٤٥٦٧٨٩'.indexOf(c));
 function exactCommand(text){
  const plain=digits(text).replace(/[.!؟?]+$/u,'').trim();
@@ -46,7 +45,9 @@ function route(raw){
  if(navigation)return {type:'studio_command',text,action:navigation.action};
  const exact=exactCommand(text);
  if(exact)return exact.value===undefined?{type:'studio_command',text,action:exact.action}:{type:'studio_command',text,action:exact.action,value:exact.value};
- const direct=QUESTION.test(text)?null:DIRECT.find(item=>includesAny(text,item.terms));
+ // A direct command must be the whole message, not a phrase inside a longer sentence.
+ const bare=text.replace(/[.!؟?]+$/u,'').replace(/^(?:لطفا|خب|حالا) /u,'').replace(/ (?:لطفا|دیگه)$/u,'').trim();
+ const direct=DIRECT.find(item=>item.terms.some(term=>bare===norm(term)||(item.action==='render_audio'&&bare.endsWith(' '+norm(term)))));
  if(direct)return {type:'studio_command',text,action:direct.action};
  if(includesAny(text,DESIGN))return {type:'music_design',text};
  return {type:'conversation',text,reason:'ordinary_or_question',invokeModel:true};

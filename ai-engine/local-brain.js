@@ -3,7 +3,6 @@ const MODEL_PREFIX='Qwen3-1.7B';
 const CACHE_BACKEND='cache';
 const LOAD_IDLE_TIMEOUT_MS=600000;
 const REPLY_TIMEOUT_MS=180000;
-const MAX_HISTORY_CHARS=2000;
 const $=id=>document.getElementById(id);
 let engine=null,worker=null,loading=null,ready=false;
 const state={status:'idle',model:null,error:null};
@@ -125,18 +124,6 @@ function readHistory(){
 }
 function writeHistory(history){try{localStorage.setItem(HISTORY_KEY,JSON.stringify(history.slice(-MAX_HISTORY_MESSAGES)))}catch{}}
 function clearHistory(){try{localStorage.removeItem(HISTORY_KEY)}catch{}}
-function recentHistory(){
- const kept=[];let size=0;
- const history=readHistory();
- for(let i=history.length-2;i>=0;i-=2){
-  const user=history[i],assistant=history[i+1];
-  if(user?.role!=='user'||assistant?.role!=='assistant')break;
-  size+=user.content.length+assistant.content.length;
-  if(size>MAX_HISTORY_CHARS)break;
-  kept.unshift(user,{role:'assistant',content:JSON.stringify({reply:assistant.content,action:null})});
- }
- return kept;
-}
 function generate(request){
  const current=engine;
  return new Promise((resolve,reject)=>{
@@ -157,10 +144,9 @@ async function interpret(message,context={}){
  const compact=window.BokanAssistantArchitecture.buildContext(context);
  const system=window.BokanPersona?.systemPrompt||'تو دستیار گفت‌وگویی BOKAN STUDIO هستی؛ ابتدا مکالمه را بفهم و فقط فرمان‌های مجاز را پیشنهاد کن.';
  const user='وضعیت لحظه‌ای استودیو: '+JSON.stringify(compact)+'\nپیام کاربر: '+text+'\nفقط یک شیء JSON معتبر برگردان با ساختار دقیق {"reply":"پاسخ طبیعی فارسی","action":null}. اگر کاربر صریحاً فرمان اجرایی خواست، action را فقط با یکی از نام‌های analyze، effects، phonetics، open_composer، open_projects، open_library، choose_file، set_reverb، reset_fx، render، play، export_wav، status یا help و به شکل {"name":"نام فرمان","params":{}} قرار بده؛ برای set_reverb مقدار عددی value را در params قرار بده. در غیر این صورت action باید null باشد. هیچ متن یا Markdown بیرون JSON ننویس.';
- const result=await generate({messages:[{role:'system',content:system},...recentHistory(),{role:'user',content:user}],temperature:0.45,top_p:0.85,max_tokens:768,extra_body:{enable_thinking:false}});
+ const result=await generate({messages:[{role:'system',content:system},{role:'user',content:user}],temperature:0.45,top_p:0.85,max_tokens:768,extra_body:{enable_thinking:false}});
  const parsed=parseReply(result.choices?.[0]?.message?.content||'');
  if(!parsed.reply)throw Error('مدل پاسخ قابل نمایش تولید نکرد.');
- writeHistory([...readHistory(),{role:'user',content:text},{role:'assistant',content:parsed.reply}]);
  return parsed;
 }
 const api={initialize,interpret,clearHistory,isReady:()=>ready,getStatus:()=>({...state}),stop(){if(engine?.interruptGenerate)engine.interruptGenerate()}};
