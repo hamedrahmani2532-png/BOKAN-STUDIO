@@ -264,4 +264,8 @@ test('greetings remain local while direct audio commands have explicit routes',(
   );
   assert.equal(architecture.route('فایل را پخش کن').action,'play_audio');
   assert.equal(architecture.route('خروجی WAV بگیر').action,'export_wav');
+  assert.equal(architecture.route('آهنگ ساز رو باز کن').action,'open_composer');
+  assert.equal(architecture.route('آهنگ‌ساز رو باز کن').action,'open_composer');
+  assert.equal(architecture.route('برو به آهنگ ساز').action,'open_composer');
+  assert.equal(architecture.route('برو یه آهنگ بساز').type,'music_design');
 });
