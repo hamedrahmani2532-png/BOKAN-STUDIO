@@ -57,7 +57,7 @@ async function initialize(){
  return loading;
 }
 function parseReply(raw){
- const parsed=window.BokanAssistantArchitecture.parseModelJSON(String(raw||'').replace(/<think>[\\s\\S]*?<\\/think>/g,'').trim());
+ const parsed=window.BokanAssistantArchitecture.parseModelJSON(String(raw||'').replace(/<think>[\s\S]*?<\/think>/g,'').trim());
  if(!parsed.action)return {route:'chat',reply:parsed.reply};
  const command=parsed.action.name;
  if(command==='set_reverb'){
@@ -80,7 +80,7 @@ async function interpret(message,context={}){
  if(!text)throw Error('پیام خالی است.');
  const compact=window.BokanAssistantArchitecture.buildContext(context);
  const system=window.BokanPersona?.systemPrompt||'تو دستیار گفت‌وگویی BOKAN STUDIO هستی؛ ابتدا مکالمه را بفهم و فقط فرمان‌های مجاز را پیشنهاد کن.';
- const user='وضعیت لحظه‌ای استودیو: '+JSON.stringify(compact)+'\\nپیام کاربر: '+text+'\\nفقط یک شیء JSON معتبر برگردان با ساختار دقیق {"reply":"پاسخ طبیعی فارسی","action":null}. اگر کاربر صریحاً فرمان اجرایی خواست، action را فقط با یکی از نام‌های analyze، effects، phonetics، open_composer، open_projects، open_library، choose_file، set_reverb، reset_fx، render، play، export_wav، status یا help و به شکل {"name":"نام فرمان","params":{}} قرار بده؛ برای set_reverb مقدار عددی value را در params قرار بده. در غیر این صورت action باید null باشد. هیچ متن یا Markdown بیرون JSON ننویس.';
+ const user='وضعیت لحظه‌ای استودیو: '+JSON.stringify(compact)+'\nپیام کاربر: '+text+'\nفقط یک شیء JSON معتبر برگردان با ساختار دقیق {"reply":"پاسخ طبیعی فارسی","action":null}. اگر کاربر صریحاً فرمان اجرایی خواست، action را فقط با یکی از نام‌های analyze، effects، phonetics، open_composer، open_projects، open_library، choose_file، set_reverb، reset_fx، render، play، export_wav، status یا help و به شکل {"name":"نام فرمان","params":{}} قرار بده؛ برای set_reverb مقدار عددی value را در params قرار بده. در غیر این صورت action باید null باشد. هیچ متن یا Markdown بیرون JSON ننویس.';
  const result=await engine.chat.completions.create({messages:[{role:'system',content:system},{role:'user',content:user}],temperature:0.45,top_p:0.85,max_tokens:384,extra_body:{enable_thinking:false}});
  const parsed=parseReply(result.choices?.[0]?.message?.content||'');
  if(!parsed.reply)throw Error('مدل پاسخ قابل نمایش تولید نکرد.');
