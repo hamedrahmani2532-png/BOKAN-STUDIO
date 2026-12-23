@@ -299,6 +299,7 @@ const agentPersona=window.BokanPersona?.voicePersona||'تو دستیار حرف�
  for(const [id,out] of [['agentVoiceRate','agentVoiceRateOut'],['agentVoicePitch','agentVoicePitchOut']])$(id)?.addEventListener('input',e=>{set(out,Number(e.target.value).toFixed(2))});
  $('agentVoiceVolume')?.addEventListener('input',e=>set('agentVoiceVolumeOut',Math.round(Number(e.target.value)*100)+'%'));
  let agentBusy=false,agentLastAssistantTexts=[],agentQueue=[],agentHistoryEpoch=0;
+ const REPEATABLE=new Set(['open_composer','open_library','open_projects','status','help','play','play_audio','analyze','analyze_audio','effects','phonetics']);
  const REPEAT_COMMAND=/^(?:لطفا )?(?:(?:دوباره|باز هم)(?: همان(?: کار| فرمان)?(?: را)?)? (?:انجامش بده|انجام بده|اجرایش کن|اجرا کن)|همان (?:کار|فرمان) را (?:دوباره )?(?:انجام بده|اجرا کن))[.!]?$/u;
  function normalizeAgentText(value){
   return String(value||'').normalize('NFKC').replace(/[يى]/g,'ی').replace(/ك/g,'ک').replace(/\s+/g,' ').trim().toLowerCase();
@@ -338,8 +339,9 @@ async function agentRun(raw,options={}){
   return;
  }
  agentBusy=true;
- const turn={said:[],command:null,skip:false,epoch:agentHistoryEpoch};
- const say=(message,kind)=>{if(kind!=='agent-user')turn.said.push(String(message));agentSay(message,kind)};
+ const turn={said:[],command:null,skip:false,failed:false,epoch:agentHistoryEpoch};
+ const stale=()=>turn.epoch!==agentHistoryEpoch;
+ const say=(message,kind)=>{if(stale())return;if(kind==='agent-warning')turn.failed=true;if(kind!=='agent-user')turn.said.push(String(message));agentSay(message,kind)};
  const hasFile=!!state.buffer;
  try{
  if(!options.hideUser)say(original,'agent-user');
@@ -347,6 +349,8 @@ async function agentRun(raw,options={}){
  if(REPEAT_COMMAND.test(q.replace(/\u200c/g,' '))){
   const last=window.BokanLocalBrain?.lastCommand?.();
   if(!last){say('فرمان قبلی برای تکرار ثبت نشده است.','agent-warning');return}
+  if(last.ok!==true){say('آخرین فرمان موفق نبود و تکرار نمی‌شود: «'+last.text+'»','agent-warning');return}
+  if(!REPEATABLE.has(last.name)){say('این فرمان خودکار تکرار نمی‌شود؛ اگر لازم است صریح بنویس: «'+last.text+'»','agent-warning');return}
   raw=last.text;q=raw.toLowerCase();
  }
  // Navigation and direct studio commands are resolved by the deterministic router.
@@ -367,6 +371,8 @@ async function agentRun(raw,options={}){
  if(!options.skipBrain&&route.invokeModel&&window.BokanLocalBrain?.isReady()){
   try{
    const intent=await window.BokanLocalBrain.interpret(raw,{fileName:state.file?.name||null,duration:state.buffer?.duration||null,sampleRate:state.buffer?.sampleRate||null,channels:state.buffer?.numberOfChannels||null,language:selectedAgentLanguage(),effects:[Number($('fxReverb')?.value||0)>0?'reverb':null,Number($('fxEqGain')?.value||0)!==0?'eq':null].filter(Boolean)});
+   if(stale())return;
+   for(const note of intent.notices||[])agentSay(note,'agent-warning');
    if(intent.route==='command'){
     const explicit={
      analyze:/(?:تحلیل|آنالیز|بررسی).{0,24}(?:فایل|صدا|موسیقی|وکال)|(?:فایل|صدا|موسیقی|وکال).{0,24}(?:تحلیل|آنالیز|بررسی)/u,
@@ -391,13 +397,13 @@ async function agentRun(raw,options={}){
    }else if(intent.reply){say(intent.reply);return}
   }catch(error){turn.skip=true;say('مدل مکالمه‌ای نتوانست این پیام را پردازش کند: '+(error.message||String(error))+'؛ برای جلوگیری از پاسخ تکراری، پاسخ حدسی جایگزین نمی‌کنم.','agent-warning');return}
  }
- if(/افکت.?شناسی|شناخت افکت|تحلیل افکت|چه افکت/.test(q)){if(!hasFile){say('برای افکت‌شناسی ابتدا فایل صوتی انتخاب کن.','agent-warning');return}if(!$('effectsAnalyzeBtn')){say('پنل افکت‌شناسی هنوز بارگذاری نشده است.','agent-warning');return}$('effectsAnalyzeBtn').click();turn.said.push($('effectsAnalysisResult')?.textContent||'');say('تحلیل افکت‌ها آغاز شد؛ نتیجه در کارت افکت‌شناسی نمایش داده می‌شود.');return}
+ if(/افکت.?شناسی|شناخت افکت|تحلیل افکت|چه افکت/.test(q)){if(!hasFile){say('برای افکت‌شناسی ابتدا فایل صوتی انتخاب کن.','agent-warning');return}if(!$('effectsAnalyzeBtn')){say('پنل افکت‌شناسی هنوز بارگذاری نشده است.','agent-warning');return}$('effectsAnalyzeBtn').click();{const result=$('effectsAnalysisResult')?.textContent||'';turn.said.push(result);if(/^خطا/.test(result))turn.failed=true}say('تحلیل افکت‌ها آغاز شد؛ نتیجه در کارت افکت‌شناسی نمایش داده می‌شود.');return}
  if(/آواشناسی|هجابندی|حرکت.?گذاری|تحلیل هجا/.test(q)){say('متن را در کارت موتور آواشناسی وارد کن و گویش را مشخص کن؛ سپس تحلیل را اجرا کن.');$('phoneticsInput')?.focus();return}
  const pct=q.match(/(?:ریورب|ریبرب|اکو|افکت)[^۰-۹0-9]{0,20}([۰-۹0-9]{1,2})\s*(?:درصد|٪|%)/);
  if(/راهنما|چه کار|چه قابلیت|امکانات|کمک/.test(q)){say('می‌توانم فایل انتخاب‌شده را تحلیل کنم، افکت‌های موجود را طبق فرمان تنظیم و رندر کنم، صدا را پخش کنم، خروجی WAV بسازم و بین بخش‌های استودیو جابه‌جا شوم. تحلیل BPM و نت‌ها تخمینی است.');return}
- if(/برو|باز کن|بخش/.test(q)&&/آهنگ.?ساز|ملودی|کمپوزر/.test(q)){document.querySelector('[data-page="composer"]')?.click();say('بخش آهنگ‌ساز باز شد.');return}
- if(/برو|باز کن|بخش/.test(q)&&/پروژه/.test(q)){document.querySelector('[data-page="projects"]')?.click();say('بخش پروژه‌ها باز شد.');return}
- if(/برو|باز کن|بخش/.test(q)&&/دانشنامه|کتابخانه/.test(q)){document.querySelector('[data-page="library"]')?.click();say('کتابخانه باز شد.');return}
+ if(/برو|باز کن|بخش/.test(q)&&/آهنگ.?ساز|ملودی|کمپوزر/.test(q)){const nav=document.querySelector('[data-page="composer"]');if(!nav){say('این بخش در صفحه پیدا نشد.','agent-warning');return}nav.click();say('بخش آهنگ‌ساز باز شد.');return}
+ if(/برو|باز کن|بخش/.test(q)&&/پروژه/.test(q)){const nav=document.querySelector('[data-page="projects"]');if(!nav){say('این بخش در صفحه پیدا نشد.','agent-warning');return}nav.click();say('بخش پروژه‌ها باز شد.');return}
+ if(/برو|باز کن|بخش/.test(q)&&/دانشنامه|کتابخانه/.test(q)){const nav=document.querySelector('[data-page="library"]');if(!nav){say('این بخش در صفحه پیدا نشد.','agent-warning');return}nav.click();say('کتابخانه باز شد.');return}
  if(/(?:انتخاب|بارگذار).*(?:فایل)|فایل.*(?:انتخاب|بارگذار)/.test(q)){if(navigator.userActivation&&!navigator.userActivation.isActive){say('مرورگر اجازه نداد پنجرهٔ فایل خودکار باز شود؛ دکمهٔ انتخاب فایل را لمس کن.','agent-warning');return}$('mobileAudioFile')?.click();say('پنجره انتخاب فایل باز شد. فایل صوتی را از گوشی انتخاب کن.');return}
  if(/تحلیل|آنالیز/.test(q)){if(!hasFile){say('هنوز فایل صوتی انتخاب نشده است. ابتدا از دکمه انتخاب فایل استفاده کن.','agent-warning');return}await analyze();turn.said.push($('mobileAnalysis')?.textContent||'');say('تحلیل تمام شد. نتیجه در کارت «تحلیل موسیقی» نمایش داده شده است.');return}
  if(/(?:ریورب|ریبرب).*(?:صفر|خاموش)/.test(q)){ $('fxReverb').value=0;$('fxReverb').dispatchEvent(new Event('input'));state.processed=null;say('ریورب خاموش شد. برای شنیدن نتیجه، فرمان «پردازش را اجرا کن» را بده.');return}
@@ -423,8 +429,22 @@ async function agentRun(raw,options={}){
  }
  if(reasoning){say(window.BokanAgentCore.format(reasoning),'agent-system');return}
  say('پیامت دریافت شد، اما هنوز مسیر مناسبی برای پاسخ به آن پیدا نکردم. لطفاً درخواستت را کمی روشن‌تر بنویس.','agent-warning');
- }catch(error){turn.said.push('اجرا ناموفق بود: '+(error?.message||String(error)));throw error
- }finally{if(!turn.skip&&turn.said.length&&turn.epoch===agentHistoryEpoch)window.BokanLocalBrain?.remember?.(original,turn.said.filter(Boolean).join('\n'),turn.command);if(!agentQueue.length)agentBusy=false;else{const next=agentQueue.shift();window.setTimeout(()=>{agentRun(next.raw,{...next.options,force:true}).catch(error=>agentSay('اجرای پیام در صف ناموفق بود: '+(error?.message||String(error)),'agent-warning'))},0)}}
+ }catch(error){turn.failed=true;turn.said.push('اجرا ناموفق بود: '+(error?.message||String(error)));throw error
+ }finally{
+  if(!turn.skip&&turn.said.length&&!stale()){
+   const removed=window.BokanLocalBrain?.remember?.(original,turn.said.filter(Boolean).join('\n'),turn.command&&{...turn.command,ok:!turn.failed});
+   if(removed)agentSay('حافظهٔ گفتگو پر بود؛ '+removed+' نوبت قدیمی حذف شد.','agent-warning');
+  }
+  drainQueue();
+ }
+}
+function drainQueue(){
+ if(!agentQueue.length){agentBusy=false;return}
+ const next=agentQueue.shift(),epoch=agentHistoryEpoch;
+ window.setTimeout(()=>{
+  if(epoch!==agentHistoryEpoch){drainQueue();return}
+  agentRun(next.raw,{...next.options,force:true}).catch(error=>agentSay('اجرای پیام در صف ناموفق بود: '+(error?.message||String(error)),'agent-warning'));
+ },0);
 }
 window.BokanMobileAgent={run:agentRun,getStatus:()=>({file:state.file?.name||null,duration:state.buffer?.duration||null,processed:!!state.processed}),persona:agentPersona};
 $('mobileAgentForm')?.addEventListener('submit',async e=>{
@@ -439,10 +459,24 @@ $('mobileAgentForm')?.addEventListener('submit',async e=>{
 });
 $('agentClearHistory')?.addEventListener('click',()=>{
  if(window.confirm&&!window.confirm('کل گفتگوی ذخیره‌شده پاک شود؟'))return;
- agentHistoryEpoch++;agentQueue=[];agentLastAssistantTexts=[];
- window.BokanLocalBrain?.clearHistory();
+ // Stop everything pending first, whether or not deleting the stored data works.
+ agentHistoryEpoch++;agentQueue=[];agentLastAssistantTexts=[];queuedAgentSpeech='';agentTtsPendingText='';
+ window.BokanLocalBrain?.stop?.();
+ if(agentListening||agentRestartTimer){
+  agentSpeechFinalized=true;agentListening=false;agentStopRequested=true;
+  if(agentRestartTimer){clearTimeout(agentRestartTimer);agentRestartTimer=null}
+  try{agentRecognition?.abort?.()}catch{}
+  agentTranscript?.reset?.();updateAgentSpeechButton(false);
+ }
+ stopAgentTtsPlayback();
+ const input=$('mobileAgentInput');if(input)input.value='';
+ const note=$('agentVoiceStatus');
+ try{
+  if(!window.BokanLocalBrain)throw Error('ماژول حافظه بارگذاری نشده است.');
+  window.BokanLocalBrain.clearHistory();
+ }catch(error){agentSay('پاک‌کردن تاریخچهٔ ذخیره‌شده ناموفق بود: '+(error?.message||String(error)),'agent-warning');return}
  const log=$('mobileAgentLog');if(log)log.textContent='';
- const note=$('agentVoiceStatus');if(note)note.textContent='گفتگوی ذخیره‌شده پاک شد.';
+ if(note)note.textContent='گفتگوی ذخیره‌شده پاک شد.';
 });
 document.querySelectorAll('[data-agent-command]').forEach(button=>button.addEventListener('click',async()=>{unlockAgentSpeech();try{await agentRun(button.dataset.agentCommand)}catch(err){agentSay('خطا: '+err.message,'agent-warning')}}));
 

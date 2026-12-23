@@ -1,52 +1,8 @@
 'use strict';
-// Runs the real assistant scripts against a minimal fake DOM and a fake WebLLM engine.
+// SIMULATED: no real model, tokenizer, browser or device is involved.
 const test = require('node:test');
-const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
-const vm = require('node:vm');
-
-const root = path.resolve(__dirname, '..');
-const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
-const tick = () => new Promise((r) => setTimeout(r, 15));
-
-function element() {
-  const listeners = {};
-  return {
-    value: '', textContent: '', checked: false, disabled: false, dataset: {}, children: [], clicks: 0,
-    classList: { toggle() {} }, listeners,
-    addEventListener(type, fn) { (listeners[type] = listeners[type] || []).push(fn); },
-    removeEventListener(type, fn) { listeners[type] = (listeners[type] || []).filter((x) => x !== fn); },
-    dispatchEvent() {}, setAttribute() {}, scrollIntoView() {}, focus() {},
-    appendChild(child) { this.children.push(child); }, click() { this.clicks++; },
-  };
-}
-
-function sandbox(extra = {}) {
-  const elements = new Map(), store = new Map();
-  const $ = (id) => { if (!elements.has(id)) elements.set(id, element()); return elements.get(id); };
-  const context = {
-    console, setTimeout, clearTimeout, URL, Event: class Event {},
-    document: { getElementById: $, createElement: element, querySelector: (s) => $(s), querySelectorAll: () => [], body: element() },
-    localStorage: { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: (k) => store.delete(k) },
-    navigator: {}, location: { hostname: 'localhost' }, ...extra,
-  };
-  context.window = context;
-  context.isSecureContext = true;
-  vm.createContext(context);
-  const load = (file, transform = (s) => s) => vm.runInContext(transform(read(file)), context, { filename: file });
-  return { context, $, load };
-}
-
-function client(brain) {
-  const box = sandbox({ BokanLocalBrain: brain });
-  for (const f of ['ai-engine/assistant-architecture.js', 'ai-engine/agent-core.js', 'ai-engine/client.js']) box.load(f);
-  box.log = () => box.$('mobileAgentLog').children.map((c) => [c.className.replace('agent-message ', ''), c.textContent]);
-  box.run = (text) => box.context.BokanMobileAgent.run(text);
-  return box;
-}
-const offline = { isReady: () => false, interpret: () => { throw Error('model must not be called'); } };
-
+const {assert,vm,read,tick,element,sandbox,client,offline,studio}=require('./helpers/fake-studio.js');
+const json = (reply, action = null) => JSON.stringify({ reply, action });
 test('direct commands run without the model', async () => {
   const box = client(offline);
   for (const command of ['آهنگ‌ساز را باز کن', 'باز کن آهنگ‌ساز را', 'کتابخانه را باز کن', 'ریورب را روی ۲۰ درصد تنظیم کن', 'افکت‌ها را بازنشانی کن', 'راهنما', 'وضعیت فایل فعلی را بگو', 'فایل را انتخاب کن', 'افکت‌شناسی فایل', 'تحلیل آواشناسی']) await box.run(command);
@@ -97,32 +53,6 @@ test('messages sent while busy are processed once, in order', async () => {
   assert.deepEqual(seen, ['سؤال اول', 'سؤال دوم', 'سؤال سوم', 'سؤال چهارم']);
   assert.deepEqual(box.log().filter(([k]) => k === 'agent-system').map(([, t]) => t), ['پاسخ 1', 'پاسخ 2', 'پاسخ 3', 'پاسخ 4']);
 });
-
-// Real client + real brain; only the WebLLM engine is faked (1 token per 2 characters).
-async function studio(reply, { ready = true, store } = {}) {
-  const requests = [];
-  class Worker { constructor() { Object.assign(this, element()); } terminate() {} }
-  const webllm = {
-    prebuiltAppConfig: { model_list: [{ model_id: 'Qwen3-1.7B-q4f32_1-MLC' }] },
-    CreateWebWorkerMLCEngine: async () => ({
-      tokenize: async (text) => new Array(Math.ceil(text.length / 2)),
-      chat: { completions: { create: async (request) => { requests.push(request); return { choices: [{ message: { content: reply(requests.length) } }] }; } } },
-    }),
-  };
-  const box = sandbox({ Worker, __webllm: webllm, Event: class Event {}, navigator: { gpu: { requestAdapter: async () => ({ features: new Set() }) } } });
-  if (store) box.context.localStorage = store;
-  box.load('ai-engine/assistant-architecture.js');
-  box.load('ai-engine/agent-core.js');
-  box.load('ai-engine/local-brain.js', (s) => s.replace("await import('https://esm.run/@mlc-ai/web-llm@0.2.89')", 'window.__webllm'));
-  box.load('ai-engine/client.js');
-  if (ready) await box.context.BokanLocalBrain.initialize();
-  box.run = (text) => box.context.BokanMobileAgent.run(text);
-  box.last = () => box.$('mobileAgentLog').children.at(-1).textContent;
-  box.past = () => requests.at(-1).messages.slice(1, -1).map((m) => m.content);
-  box.requests = requests;
-  return box;
-}
-const json = (reply, action = null) => JSON.stringify({ reply, action });
 
 test('the model receives earlier chat turns and executed commands with their results', async () => {
   const box = await studio((n) => json('پاسخ ' + n));
@@ -223,7 +153,7 @@ test('imperfect model output still yields the real reply, never an invented acti
   for (const expected of ['الف', 'ب', 'پاسخ ناتمام', 'متن ساده']) {
     const result = await api.interpret('سؤال');
     assert.equal(result.route, 'chat');
-    assert.equal(result.reply, expected);
+    assert.equal(result.reply, expected === 'پاسخ ناتمام' ? '⚠️ پاسخ ناقص است (به محدودیت طول رسید):\nپاسخ ناتمام' : expected);
   }
   await assert.rejects(api.interpret('سؤال'));
   assert.equal(requests[0].messages.length, 2);

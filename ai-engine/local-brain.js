@@ -100,14 +100,17 @@ function readModelOutput(clean){
  }
  // Truncated JSON: recover the model's own reply text, never an action.
  const cut=clean.match(/"reply"\s*:\s*"((?:[^"\\]|\\.)*)/);
- if(cut){try{const reply=JSON.parse('"'+cut[1]+'"').trim();if(reply)return {reply:reply.slice(0,1800),action:null}}catch{}}
+ if(cut){try{const reply=JSON.parse('"'+cut[1]+'"').trim();if(reply)return {reply:reply.slice(0,1800),action:null,cut:true}}catch{}}
  // Plain prose is still a real model answer.
  if(clean&&!clean.includes('{'))return {reply:clean.slice(0,1800),action:null};
  throw Error('پاسخ مدل قابل خواندن نبود؛ دوباره بپرس.');
 }
-function parseReply(raw){
+const INCOMPLETE='⚠️ پاسخ ناقص است (به محدودیت طول رسید):\n';
+function parseReply(raw,finishReason){
  const clean=String(raw||'').replace(/<think>[\s\S]*?<\/think>/g,'').replace(/```(?:json)?/gi,'').trim();
- const parsed=readModelOutput(clean);
+ let parsed=readModelOutput(clean);
+ const incomplete=finishReason==='length'||parsed.cut===true||parsed.reply.length>=1800;
+ if(incomplete)parsed={...parsed,reply:INCOMPLETE+parsed.reply};
  if(!parsed.action)return {route:'chat',reply:parsed.reply};
  const command=parsed.action.name;
  if(command==='set_reverb'){
@@ -122,6 +125,7 @@ const HISTORY_KEY='bokan.assistant.conversation.v2';
 const CONTEXT_WINDOW=4096,REPLY_TOKENS=640,SAFETY_TOKENS=128,MESSAGE_OVERHEAD=8,HISTORY_TOKEN_LIMIT=900;
 const MAX_STORED_MESSAGES=40,MAX_STORED_CHARS=8000;
 let memoryHistory=[];
+let estimatedTokens=false;
 const validEntry=x=>x&&['user','assistant'].includes(x.role)&&typeof x.content==='string';
 function readHistory(){
  try{const value=JSON.parse(localStorage.getItem(HISTORY_KEY)||'[]');return Array.isArray(value)?value.filter(validEntry):[]}catch{return memoryHistory.slice()}
@@ -135,21 +139,28 @@ function toTurns(history){
 function writeHistory(history){
  const turns=toTurns(history);
  const size=()=>turns.reduce((n,[u,a])=>n+u.content.length+a.content.length,0);
- while(turns.length>1&&(turns.length*2>MAX_STORED_MESSAGES||size()>MAX_STORED_CHARS))turns.shift();
+ let removed=0;
+ while(turns.length>1&&(turns.length*2>MAX_STORED_MESSAGES||size()>MAX_STORED_CHARS)){turns.shift();removed++}
  memoryHistory=turns.flat();
  try{localStorage.setItem(HISTORY_KEY,JSON.stringify(memoryHistory))}catch{}
+ return removed;
 }
-function clearHistory(){memoryHistory=[];try{localStorage.removeItem(HISTORY_KEY)}catch{}}
+function clearHistory(){
+ localStorage.removeItem(HISTORY_KEY);
+ if(localStorage.getItem(HISTORY_KEY)!==null)throw Error('داده هنوز در حافظهٔ مرورگر باقی است.');
+ memoryHistory=[];
+}
 function remember(userText,replyText,command=null){
  const user=String(userText??'').trim(),reply=String(replyText??'').trim();
  if(!user||!reply)return;
- const answer={role:'assistant',content:command?'گزارش فرمان «'+command.text+'»: '+reply:reply};
- if(command)answer.command={name:command.name,text:command.text};
- writeHistory([...readHistory(),{role:'user',content:user},answer]);
+ const answer={role:'assistant',content:command?'گزارش فرمان «'+command.text+'» ('+(command.ok===true?'موفق':'ناموفق')+'): '+reply:reply};
+ if(command)answer.command={name:command.name,text:command.text,ok:command.ok===true};
+ return writeHistory([...readHistory(),{role:'user',content:user},answer]);
 }
 function lastCommand(){return readHistory().reverse().find(x=>x.command?.text)?.command||null}
 async function countTokens(text){
  try{if(typeof engine?.tokenize==='function')return (await engine.tokenize(text)).length+MESSAGE_OVERHEAD}catch{}
+ estimatedTokens=true;
  return Math.ceil(text.length/1.6)+MESSAGE_OVERHEAD;
 }
 const asModelMessages=([user,answer])=>[{role:'user',content:user.content},{role:'assistant',content:JSON.stringify({reply:answer.content,action:null})}];
@@ -173,7 +184,7 @@ async function historyWithin(budget){
   if(used+tokens>budget)break;
   used+=tokens;kept.unshift(...messages);
  }
- return kept;
+ return {messages:kept,dropped:turns.length-kept.length/2};
 }
 function generate(request){
  const current=engine;
@@ -196,19 +207,24 @@ async function interpret(message,context={}){
  const system=window.BokanPersona?.systemPrompt||'تو دستیار گفت‌وگویی BOKAN STUDIO هستی؛ ابتدا مکالمه را بفهم و فقط فرمان‌های مجاز را پیشنهاد کن.';
  const user='وضعیت لحظه‌ای استودیو: '+JSON.stringify(compact)+'\nپیام کاربر: '+text+'\nپیام‌های قبلی بخش همین گفت‌وگو هستند؛ «همان»، «این» و «قبلی» را با آن‌ها بفهم و پاسخ قبلی را تکرار نکن. «گزارش فرمان» مربوط به گذشته است.\nفقط یک شیء JSON معتبر برگردان با ساختار دقیق {"reply":"پاسخ طبیعی فارسی","action":null}. اگر کاربر صریحاً فرمان اجرایی خواست، action را فقط با یکی از نام‌های analyze، effects، phonetics، open_composer، open_projects، open_library، choose_file، set_reverb، reset_fx، render، play، export_wav، status یا help و به شکل {"name":"نام فرمان","params":{}} قرار بده؛ برای set_reverb مقدار عددی value را در params قرار بده. در غیر این صورت action باید null باشد. هیچ متن یا Markdown بیرون JSON ننویس.';
  // The current message is never cut: it either fits completely or is refused.
+ estimatedTokens=false;
  const room=CONTEXT_WINDOW-REPLY_TOKENS-SAFETY_TOKENS-await countTokens(system)-await countTokens(user);
  if(room<0)throw Error('این پیام برای مدل خیلی بلند است؛ آن را در چند پیام کوتاه‌تر بفرست.');
- const history=await historyWithin(Math.min(HISTORY_TOKEN_LIMIT,room));
+ const {messages:history,dropped}=await historyWithin(Math.min(HISTORY_TOKEN_LIMIT,room));
+ const notices=[];
+ if(estimatedTokens)notices.push('توکن‌ساز مدل در دسترس نبود؛ ظرفیت فقط تخمین کاراکتری است، نه شمارش واقعی توکن.');
+ if(dropped)notices.push('به‌علت کمبود ظرفیت، '+dropped+' نوبت قدیمی در این پاسخ لحاظ نشد.');
  const request=past=>({messages:[{role:'system',content:system},...past,{role:'user',content:user}],temperature:0.45,top_p:0.85,max_tokens:REPLY_TOKENS,extra_body:{enable_thinking:false}});
  let result;
  try{result=await generate(request(history))}
  catch(error){
   if(!history.length||!/context.?window|exceed/i.test(error.message))throw error;
   result=await generate(request([]));
+  notices.push('ظرفیت مدل پر شد؛ درخواست دوباره و بدون تاریخچه اجرا شد.');
  }
- const parsed=parseReply(result.choices?.[0]?.message?.content||'');
+ const parsed=parseReply(result.choices?.[0]?.message?.content||'',result.choices?.[0]?.finish_reason);
  if(!parsed.reply)throw Error('مدل پاسخ قابل نمایش تولید نکرد.');
- return parsed;
+ return {...parsed,notices};
 }
 const api={initialize,interpret,clearHistory,remember,lastCommand,isReady:()=>ready,getStatus:()=>({...state}),stop(){if(engine?.interruptGenerate)engine.interruptGenerate()}};
 window.BokanLocalBrain=api;
