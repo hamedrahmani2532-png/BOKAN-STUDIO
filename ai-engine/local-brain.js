@@ -1,12 +1,26 @@
 (()=>{'use strict';
 const MODEL_PREFIX='Qwen3-1.7B';
 const CACHE_BACKEND='cache';
+const LOAD_IDLE_TIMEOUT_MS=600000;
+const REPLY_TIMEOUT_MS=180000;
+const MAX_HISTORY_CHARS=2000;
 const $=id=>document.getElementById(id);
 let engine=null,worker=null,loading=null,ready=false;
 const state={status:'idle',model:null,error:null};
 function status(message,kind='info'){
  const el=$('bokanBrainStatus');if(el){el.textContent=message;el.dataset.state=kind}
  const btn=$('bokanBrainLoad');if(btn){btn.disabled=kind==='loading';btn.textContent=kind==='loading'?'در حال آماده‌سازی…':ready?'مغز هوشمند آماده است':'فعال‌سازی مغز هوشمند'}
+}
+function releaseEngine(){
+ ready=false;engine=null;
+ if(worker){worker.terminate();worker=null}
+}
+let abortReply=null;
+function fail(message){
+ const error=Error(message);
+ state.status='error';state.error=error;releaseEngine();
+ status(message,'error');
+ abortReply?.(error);
 }
 async function initialize(){
  if(ready)return true;if(loading)return loading;
@@ -21,7 +35,9 @@ async function initialize(){
   try{if(navigator.storage?.persist)persistent=await navigator.storage.persist()}catch{}
   try{if(navigator.storage?.estimate)storageEstimate=await navigator.storage.estimate()}catch{}
   if(storageEstimate?.quota){const available=Math.max(0,storageEstimate.quota-(storageEstimate.usage||0));status('فضای آزاد تخمینی مرورگر: '+(available/1024/1024/1024).toFixed(2)+' GB · ذخیره پایدار '+(persistent?'تأیید شد':'تضمین نشد')+' · مدل حدود ۲ GB یا بیشتر فضا می‌خواهد.','loading')}
-  const webllm=await import('https://esm.run/@mlc-ai/web-llm@0.2.89');
+  let webllm;
+  try{webllm=await import('https://esm.run/@mlc-ai/web-llm@0.2.89')}
+  catch(error){throw Error('کتابخانهٔ مدل از esm.run دریافت نشد؛ اینترنت/VPN را بررسی کن و صفحه را تازه کن. ('+(error?.message||error)+')')}
   const records=webllm.prebuiltAppConfig?.model_list||[];
   const candidates=records.filter(x=>String(x.model_id||'').startsWith(MODEL_PREFIX));
   if(!candidates.length)throw Error('نسخه سازگار Qwen3-1.7B در فهرست مدل‌های این موتور پیدا نشد.');
@@ -40,30 +56,65 @@ async function initialize(){
   if(typeof create!=='function')throw Error('رابط Worker در نسخه WebLLM بارگذاری‌شده موجود نیست.');
   engine=await new Promise((resolve,reject)=>{
    let settled=false;
+   let timer=null;
    const finish=(fn,value)=>{if(settled)return;settled=true;clearTimeout(timer);worker?.removeEventListener('error',onWorkerError);worker?.removeEventListener('messageerror',onWorkerError);fn(value)};
    const onWorkerError=event=>finish(reject,Error(event?.message||'ارتباط با Worker مدل قطع شد.'));
-   const timer=setTimeout(()=>finish(reject,Error('بارگذاری مدل بیش از ۱۰ دقیقه بدون پاسخ ماند؛ اتصال، فضای ذخیره‌سازی، حافظه یا پشتیبانی WebGPU را بررسی کن.')),600000);
+   // Idle timeout: a slow but progressing download must not be killed.
+   const armTimer=()=>{if(settled)return;clearTimeout(timer);timer=setTimeout(()=>finish(reject,Error('۱۰ دقیقه هیچ پیشرفتی در بارگذاری مدل نبود؛ اتصال، فضای ذخیره‌سازی، حافظه یا پشتیبانی WebGPU را بررسی کن.')),LOAD_IDLE_TIMEOUT_MS)};
+   armTimer();
    worker.addEventListener('error',onWorkerError);
    worker.addEventListener('messageerror',onWorkerError);
    Promise.resolve().then(()=>create(worker,selected.model_id,{
     appConfig,
-    initProgressCallback:p=>{const pct=Number.isFinite(p?.progress)?Math.round(p.progress*100):null;status(pct===null?'در حال دریافت و آماده‌سازی مدل در Cache API…':('بارگیری/بازیابی مغز هوشمند '+pct+'٪ · Cache API'),'loading')}
+    initProgressCallback:p=>{armTimer();const pct=Number.isFinite(p?.progress)?Math.round(p.progress*100):null;status(pct===null?'در حال دریافت و آماده‌سازی مدل در Cache API…':('بارگیری/بازیابی مغز هوشمند '+pct+'٪ · Cache API'),'loading')}
    })).then(value=>finish(resolve,value),error=>finish(reject,error));
   });
-  ready=true;state.status='ready';const vram=Number.isFinite(selected.vram_required_MB)?' · حافظه گرافیکی تخمینی '+(selected.vram_required_MB/1024).toFixed(1)+' GB':'';
+  // The load-time listeners are gone now; a later Worker crash must clear isReady.
+  const crashed=event=>fail('Worker مدل از کار افتاد؛ دوباره «فعال‌سازی مغز هوشمند» را بزن. '+(event?.message||''));
+  worker.addEventListener('error',crashed);worker.addEventListener('messageerror',crashed);
+  ready=true;state.status='ready';state.error=null;const vram=Number.isFinite(selected.vram_required_MB)?' · حافظه گرافیکی تخمینی '+(selected.vram_required_MB/1024).toFixed(1)+' GB':'';
   status('مغز هوشمند محلی فعال است · '+selected.model_id+vram,'ready');
   return true;
- })().catch(error=>{state.status='error';state.error=error;status('راه‌اندازی انجام نشد: '+(error?.message||String(error)),'error');if(worker){worker.terminate();worker=null}engine=null;ready=false;throw error}).finally(()=>{loading=null});
+ })().catch(error=>{
+  let detail=error?.message||String(error);
+  if(/failed to fetch|network|cache\.add/i.test(detail)&&!detail.includes('esm.run'))detail+=' — دانلود مدل به دسترسی به huggingface.co و raw.githubusercontent.com نیاز دارد؛ اینترنت/VPN را بررسی کن.';
+  state.status='error';state.error=error;releaseEngine();status('راه‌اندازی انجام نشد: '+detail,'error');throw error}).finally(()=>{loading=null});
  return loading;
 }
+function firstObject(text){
+ const start=text.indexOf('{');if(start<0)return null;
+ let depth=0,quoted=false,escaped=false;
+ for(let i=start;i<text.length;i++){
+  const c=text[i];
+  if(escaped){escaped=false;continue}
+  if(quoted){if(c==='\\')escaped=true;else if(c==='"')quoted=false;continue}
+  if(c==='"')quoted=true;else if(c==='{')depth++;else if(c==='}'&&--depth===0)return text.slice(start,i+1);
+ }
+ return null;
+}
+function readModelOutput(clean){
+ const object=firstObject(clean);
+ if(object){
+  try{return window.BokanAssistantArchitecture.parseModelJSON(object)}catch{}
+  // Valid reply with an unusable action: show the reply, run nothing.
+  try{const value=JSON.parse(object);if(typeof value.reply==='string'&&value.reply.trim())return {reply:value.reply.trim().slice(0,1800),action:null}}catch{}
+ }
+ // Truncated JSON: recover the model's own reply text, never an action.
+ const cut=clean.match(/"reply"\s*:\s*"((?:[^"\\]|\\.)*)/);
+ if(cut){try{const reply=JSON.parse('"'+cut[1]+'"').trim();if(reply)return {reply:reply.slice(0,1800),action:null}}catch{}}
+ // Plain prose is still a real model answer.
+ if(clean&&!clean.includes('{'))return {reply:clean.slice(0,1800),action:null};
+ throw Error('پاسخ مدل قابل خواندن نبود؛ دوباره بپرس.');
+}
 function parseReply(raw){
- const parsed=window.BokanAssistantArchitecture.parseModelJSON(String(raw||'').replace(/<think>[\s\S]*?<\/think>/g,'').trim());
+ const clean=String(raw||'').replace(/<think>[\s\S]*?<\/think>/g,'').replace(/```(?:json)?/gi,'').trim();
+ const parsed=readModelOutput(clean);
  if(!parsed.action)return {route:'chat',reply:parsed.reply};
  const command=parsed.action.name;
  if(command==='set_reverb'){
   const n=Number(parsed.action.params.value);
   if(!Number.isFinite(n))return {route:'chat',reply:parsed.reply||'مقدار ریورب را مشخص کن.'};
-  return {route:'command',command,value:Math.max(0,Math.min(50,n)),reply:parsed.reply};
+  return {route:'command',command,value:Math.round(Math.max(0,Math.min(50,n))),reply:parsed.reply};
  }
  return {route:'command',command,reply:parsed.reply};
 }
@@ -74,6 +125,31 @@ function readHistory(){
 }
 function writeHistory(history){try{localStorage.setItem(HISTORY_KEY,JSON.stringify(history.slice(-MAX_HISTORY_MESSAGES)))}catch{}}
 function clearHistory(){try{localStorage.removeItem(HISTORY_KEY)}catch{}}
+function recentHistory(){
+ const kept=[];let size=0;
+ const history=readHistory();
+ for(let i=history.length-2;i>=0;i-=2){
+  const user=history[i],assistant=history[i+1];
+  if(user?.role!=='user'||assistant?.role!=='assistant')break;
+  size+=user.content.length+assistant.content.length;
+  if(size>MAX_HISTORY_CHARS)break;
+  kept.unshift(user,{role:'assistant',content:JSON.stringify({reply:assistant.content,action:null})});
+ }
+ return kept;
+}
+function generate(request){
+ const current=engine;
+ return new Promise((resolve,reject)=>{
+  const timer=setTimeout(()=>fail('مدل در ۳ دقیقه پاسخ نداد و متوقف شد؛ دوباره «فعال‌سازی مغز هوشمند» را بزن.'),REPLY_TIMEOUT_MS);
+  const done=(fn,value)=>{clearTimeout(timer);abortReply=null;fn(value)};
+  abortReply=error=>done(reject,error);
+  Promise.resolve().then(()=>current.chat.completions.create(request)).then(value=>done(resolve,value),error=>{
+   const detail=error?.message||String(error);
+   if(/device.{0,20}lost|disposed|not loaded|out of memory/i.test(detail))fail('مدل از حافظه خارج شد؛ دوباره «فعال‌سازی مغز هوشمند» را بزن. ('+detail+')');
+   done(reject,Error(detail));
+  });
+ });
+}
 async function interpret(message,context={}){
  if(!ready||!engine)throw Error('مغز هوشمند هنوز بارگیری نشده است؛ برای جلوگیری از پاسخ ساختگی، مکالمه اجرا نشد.');
  const text=String(message??'').trim().slice(0,1800);
@@ -81,9 +157,10 @@ async function interpret(message,context={}){
  const compact=window.BokanAssistantArchitecture.buildContext(context);
  const system=window.BokanPersona?.systemPrompt||'تو دستیار گفت‌وگویی BOKAN STUDIO هستی؛ ابتدا مکالمه را بفهم و فقط فرمان‌های مجاز را پیشنهاد کن.';
  const user='وضعیت لحظه‌ای استودیو: '+JSON.stringify(compact)+'\nپیام کاربر: '+text+'\nفقط یک شیء JSON معتبر برگردان با ساختار دقیق {"reply":"پاسخ طبیعی فارسی","action":null}. اگر کاربر صریحاً فرمان اجرایی خواست، action را فقط با یکی از نام‌های analyze، effects، phonetics، open_composer، open_projects، open_library، choose_file، set_reverb، reset_fx، render، play، export_wav، status یا help و به شکل {"name":"نام فرمان","params":{}} قرار بده؛ برای set_reverb مقدار عددی value را در params قرار بده. در غیر این صورت action باید null باشد. هیچ متن یا Markdown بیرون JSON ننویس.';
- const result=await engine.chat.completions.create({messages:[{role:'system',content:system},{role:'user',content:user}],temperature:0.45,top_p:0.85,max_tokens:384,extra_body:{enable_thinking:false}});
+ const result=await generate({messages:[{role:'system',content:system},...recentHistory(),{role:'user',content:user}],temperature:0.45,top_p:0.85,max_tokens:768,extra_body:{enable_thinking:false}});
  const parsed=parseReply(result.choices?.[0]?.message?.content||'');
  if(!parsed.reply)throw Error('مدل پاسخ قابل نمایش تولید نکرد.');
+ writeHistory([...readHistory(),{role:'user',content:text},{role:'assistant',content:parsed.reply}]);
  return parsed;
 }
 const api={initialize,interpret,clearHistory,isReady:()=>ready,getStatus:()=>({...state}),stop(){if(engine?.interruptGenerate)engine.interruptGenerate()}};

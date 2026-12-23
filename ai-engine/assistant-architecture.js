@@ -11,19 +11,42 @@ const DIRECT=[
  {action:'open_projects',terms:['پروژه ها را باز کن','پروژه‌ها را باز کن']}
 ];
 const NAVIGATION=[
- {action:'open_composer',pattern:/(?:آهنگ\s*ساز|ملودی\s*ساز|کمپوزر).{0,24}(?:باز\s*کن|بازش\s*کن|برو|وارد\s*(?:شو)?|بریم|ببر)|(?:برو|بریم|وارد\s*(?:شو)?).{0,24}(?:آهنگ\s*ساز|ملودی\s*ساز|کمپوزر)/u},
- {action:'open_library',pattern:/(?:کتابخانه|دانشنامه).{0,24}(?:باز\s*کن|بازش\s*کن|برو|وارد\s*(?:شو)?)|(?:برو|وارد\s*(?:شو)?).{0,24}(?:کتابخانه|دانشنامه)/u},
- {action:'open_projects',pattern:/(?:پروژه(?:\s*ها)?).{0,24}(?:باز\s*کن|بازش\s*کن|برو|وارد\s*(?:شو)?)|(?:برو|وارد\s*(?:شو)?).{0,24}پروژه/u}
+ {action:'open_composer',pattern:/(?:آهنگ\s*ساز|ملودی\s*ساز|کمپوزر).{0,24}(?:باز\s*کن|بازش\s*کن|برو|وارد\s*(?:شو)?|بریم|ببر)|(?:برو|بریم|وارد\s*(?:شو)?|باز\s*کن).{0,24}(?:آهنگ\s*ساز|ملودی\s*ساز|کمپوزر)/u},
+ {action:'open_library',pattern:/(?:کتابخانه|دانشنامه).{0,24}(?:باز\s*کن|بازش\s*کن|برو|وارد\s*(?:شو)?)|(?:برو|وارد\s*(?:شو)?|باز\s*کن).{0,24}(?:کتابخانه|دانشنامه)/u},
+ {action:'open_projects',pattern:/(?:پروژه(?:\s*ها)?).{0,24}(?:باز\s*کن|بازش\s*کن|برو|وارد\s*(?:شو)?)|(?:برو|وارد\s*(?:شو)?|باز\s*کن).{0,24}پروژه/u}
 ];
 const DESIGN=['آهنگ بساز','ملودی بساز','موسیقی بساز','قطعه بساز','تنظیم موسیقی طراحی کن','ساختار قطعه طراحی کن'];
 const GREETINGS=/^(سلام|درود|صبح بخیر|عصر بخیر|شب بخیر|خسته نباشی|خسته نباشید|ممنون|متشکرم|سپاس|مرسی|خوبی|چطوری|چه خبر)[!.؟\s]*$/u;
+// Whole-message imperatives only, so questions about a feature still reach the model.
+const EXACT=[
+ {action:'analyze_audio',pattern:/^(?:لطفا )?(?:این )?(?:فایل(?: صوتی)?|صدا|موسیقی) را (?:تحلیل|آنالیز|بررسی) کن$/u},
+ {action:'render_audio',pattern:/^(?:لطفا )?پردازش(?: فعلی)? را اجرا کن$/u},
+ {action:'play_audio',pattern:/^(?:لطفا )?(?:این )?(?:فایل|صدا) را پخش کن$/u},
+ {action:'export_wav',pattern:/^(?:لطفا )?خروجی (?:wav|وی ای وی) بگیر$/u},
+ {action:'reset_fx',pattern:/^(?:لطفا )?(?:افکت(?: ها)? را (?:بازنشانی|ریست) کن|(?:بازنشانی|ریست) افکت(?: ها)?)$/u},
+ {action:'choose_file',pattern:/^(?:لطفا )?(?:(?:یک )?فایل(?: صوتی)? (?:را )?انتخاب کن|انتخاب فایل)$/u},
+ {action:'status',pattern:/^(?:وضعیت(?: فایل(?: فعلی)?)?(?: را)?(?: بگو| نشان بده)?|چه فایلی (?:انتخاب شده|باز است))$/u},
+ {action:'help',pattern:/^(?:راهنما|کمک|چه قابلیت هایی داری|چه کار(?:هایی)? (?:می )?(?:توانی|تونی)(?: بکنی| انجام بدهی)?)$/u},
+ {action:'effects',pattern:/^(?:لطفا )?(?:افکت ?شناسی(?: فایل)?|(?:تحلیل|بررسی) افکت(?: ها)?(?: را)?(?: کن)?)$/u},
+ {action:'phonetics',pattern:/^(?:لطفا )?(?:تحلیل آواشناسی|آواشناسی|هجابندی)(?: کن)?$/u}
+];
+const QUESTION=/(?:^| )(?:چرا|چطور|چگونه|آیا|یعنی چه|چیست)(?: |[؟?]|$)/u;
+const digits=value=>value.replace(/[۰-۹]/g,c=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(c)).replace(/[٠-٩]/g,c=>'٠١٢٣٤٥٦٧٨٩'.indexOf(c));
+function exactCommand(text){
+ const plain=digits(text).replace(/[.!؟?]+$/u,'').trim();
+ const reverb=plain.match(/^(?:لطفا )?(?:ریورب|ریبرب)(?: را)?(?: (?:روی|به))? (?:(\d{1,2}) ?(?:درصد|%|٪)(?: (?:تنظیم کن|بگذار|کن))?|(صفر|خاموش)(?: کن)?)$/u);
+ if(reverb)return {action:'set_reverb',value:reverb[2]?0:Math.min(50,Number(reverb[1]))};
+ return EXACT.find(item=>item.pattern.test(plain))||null;
+}
 function route(raw){
  const text=norm(raw);
  if(!text)return {type:'conversation',text,reason:'empty'};
  if(GREETINGS.test(text))return {type:'conversation',text,reason:'greeting',invokeModel:false};
  const navigation=NAVIGATION.find(item=>item.pattern.test(text));
  if(navigation)return {type:'studio_command',text,action:navigation.action};
- const direct=DIRECT.find(item=>includesAny(text,item.terms));
+ const exact=exactCommand(text);
+ if(exact)return exact.value===undefined?{type:'studio_command',text,action:exact.action}:{type:'studio_command',text,action:exact.action,value:exact.value};
+ const direct=QUESTION.test(text)?null:DIRECT.find(item=>includesAny(text,item.terms));
  if(direct)return {type:'studio_command',text,action:direct.action};
  if(includesAny(text,DESIGN))return {type:'music_design',text};
  return {type:'conversation',text,reason:'ordinary_or_question',invokeModel:true};

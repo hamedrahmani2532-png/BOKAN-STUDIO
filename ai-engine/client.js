@@ -331,15 +331,9 @@ async function agentRun(raw,options={}){
  if(!q)return;
  if(agentBusy&&!options.force){
   if(options.hideUser)return;
-  if(agentQueue.length>=5){agentSay('صف دستیار پر است؛ پس از پایان پردازش فعلی دوباره پیام را بفرست.','agent-warning');return}
+  if(agentQueue.length>=5){agentSay('صف دستیار پر است؛ پس از پایان پردازش فعلی دوباره پیام را بفرست.','agent-warning');const box=$('mobileAgentInput');if(box&&!box.value)box.value=original;return}
   agentQueue.push({raw:original,options:{...options,force:false}});
   agentSay('پیامت دریافت شد و پس از پایان پاسخ فعلی پردازش می‌شود.','agent-warning');
-  return;
- }
- // Ignore speech/TTS echo of the assistant's own recent replies
- if(!options.hideUser&&!options.skipBrain&&isEchoOfAssistant(original)){
-  const status=$('agentVoiceStatus');
-  if(status)status.textContent='پژواک صدای دستیار نادیده گرفته شد؛ دوباره پیامت را بفرست.';
   return;
  }
  agentBusy=true;
@@ -348,7 +342,7 @@ async function agentRun(raw,options={}){
  if(!options.hideUser)agentSay(original,'agent-user');
  // Navigation and direct studio commands are resolved by the deterministic router.
  const frontDoor=window.BokanAssistantArchitecture?.route(raw);
-  const directCommandText={analyze_audio:'فایل صوتی را تحلیل کن',play_audio:'فایل را پخش کن',render_audio:'پردازش را اجرا کن',export_wav:'خروجی WAV بگیر',open_composer:'برو به آهنگ‌ساز',open_library:'برو به کتابخانه',open_projects:'برو به پروژه‌ها'};
+  const directCommandText={analyze_audio:'فایل صوتی را تحلیل کن',play_audio:'فایل را پخش کن',render_audio:'پردازش را اجرا کن',export_wav:'خروجی WAV بگیر',open_composer:'برو به آهنگ‌ساز',open_library:'برو به کتابخانه',open_projects:'برو به پروژه‌ها',set_reverb:'ریورب را روی '+frontDoor?.value+' درصد تنظیم کن',reset_fx:'افکت‌ها را بازنشانی کن',choose_file:'فایل را انتخاب کن',status:'وضعیت فایل فعلی را بگو',help:'راهنما',effects:'افکت‌شناسی فایل',phonetics:'تحلیل آواشناسی'};
   const isDirectStudioCommand=frontDoor?.type==='studio_command'&&!!directCommandText[frontDoor.action];
   if(isDirectStudioCommand)q=directCommandText[frontDoor.action].toLowerCase();
   const legacyRoute=window.BokanAgentCore?.route(raw,{hasFile,buffer:state.buffer})||{route:'ambiguous',invokeModel:true};
@@ -393,7 +387,7 @@ async function agentRun(raw,options={}){
  if(/برو|باز کن|بخش/.test(q)&&/آهنگ.?ساز|ملودی|کمپوزر/.test(q)){document.querySelector('[data-page="composer"]')?.click();agentSay('بخش آهنگ‌ساز باز شد.');return}
  if(/برو|باز کن|بخش/.test(q)&&/پروژه/.test(q)){document.querySelector('[data-page="projects"]')?.click();agentSay('بخش پروژه‌ها باز شد.');return}
  if(/برو|باز کن|بخش/.test(q)&&/دانشنامه|کتابخانه/.test(q)){document.querySelector('[data-page="library"]')?.click();agentSay('کتابخانه باز شد.');return}
- if(/(?:انتخاب|بارگذار).*(?:فایل)|فایل.*(?:انتخاب|بارگذار)/.test(q)){ $('mobileAudioFile')?.click();agentSay('پنجره انتخاب فایل باز شد. فایل صوتی را از گوشی انتخاب کن.');return}
+ if(/(?:انتخاب|بارگذار).*(?:فایل)|فایل.*(?:انتخاب|بارگذار)/.test(q)){if(navigator.userActivation&&!navigator.userActivation.isActive){agentSay('مرورگر اجازه نداد پنجرهٔ فایل خودکار باز شود؛ دکمهٔ انتخاب فایل را لمس کن.','agent-warning');return}$('mobileAudioFile')?.click();agentSay('پنجره انتخاب فایل باز شد. فایل صوتی را از گوشی انتخاب کن.');return}
  if(/تحلیل|آنالیز/.test(q)){if(!hasFile){agentSay('هنوز فایل صوتی انتخاب نشده است. ابتدا از دکمه انتخاب فایل استفاده کن.','agent-warning');return}await analyze();agentSay('تحلیل تمام شد. نتیجه در کارت «تحلیل موسیقی» نمایش داده شده است.');return}
  if(/(?:ریورب|ریبرب).*(?:صفر|خاموش)/.test(q)){ $('fxReverb').value=0;$('fxReverb').dispatchEvent(new Event('input'));state.processed=null;agentSay('ریورب خاموش شد. برای شنیدن نتیجه، فرمان «پردازش را اجرا کن» را بده.');return}
  if(pct&&/ریورب|ریبرب/.test(q)){const n=clamp(persianNumber(pct[1]),0,50);$('fxReverb').value=n;$('fxReverb').dispatchEvent(new Event('input'));state.processed=null;agentSay('مقدار ریورب روی '+n+' درصد تنظیم شد. هنوز روی صدا رندر نشده؛ فرمان اجرای پردازش را بده.');return}
@@ -418,7 +412,7 @@ async function agentRun(raw,options={}){
  }
  if(reasoning){agentSay(window.BokanAgentCore.format(reasoning),'agent-system');return}
  agentSay('پیامت دریافت شد، اما هنوز مسیر مناسبی برای پاسخ به آن پیدا نکردم. لطفاً درخواستت را کمی روشن‌تر بنویس.','agent-warning');
- }finally{agentBusy=false;if(agentQueue.length){const next=agentQueue.shift();window.setTimeout(()=>{agentRun(next.raw,next.options).catch(error=>agentSay('اجرای پیام در صف ناموفق بود: '+(error?.message||String(error)),'agent-warning'))},0)}}
+ }finally{if(!agentQueue.length)agentBusy=false;else{const next=agentQueue.shift();window.setTimeout(()=>{agentRun(next.raw,{...next.options,force:true}).catch(error=>agentSay('اجرای پیام در صف ناموفق بود: '+(error?.message||String(error)),'agent-warning'))},0)}}
 }
 window.BokanMobileAgent={run:agentRun,getStatus:()=>({file:state.file?.name||null,duration:state.buffer?.duration||null,processed:!!state.processed}),persona:agentPersona};
 $('mobileAgentForm')?.addEventListener('submit',async e=>{
@@ -428,8 +422,6 @@ $('mobileAgentForm')?.addEventListener('submit',async e=>{
  const input=$('mobileAgentInput');
  const value=(input?.value||'').trim();
  if(!value)return;
- if(agentBusy){agentSay('در حال پاسخ به پیام قبلی هستم؛ کمی صبر کن.','agent-warning');return}
- // Keep value until user bubble is shown; clear after successful enqueue
  if(input)input.value='';
  try{await agentRun(value)}catch(err){agentSay('اجرای فرمان با خطا روبه‌رو شد: '+(err?.message||String(err)),'agent-warning')}
 });
@@ -506,7 +498,7 @@ async function submitAgentTranscript(){
  updateAgentSpeechButton(false);
  const input=$('mobileAgentInput'),status=$('agentVoiceStatus');
  if(!transcript||transcript.length<2){if(status)status.textContent='گفتار قابل تبدیل به متن نبود؛ دوباره تلاش کن.';return}
- if(isEchoOfAssistant(transcript)){if(status)status.textContent='پژواک صدای دستیار تشخیص داده شد و ارسال نشد.';if(input){input.value='';input.dispatchEvent(new Event('input',{bubbles:true}))}return}
+ if(window.BokanAssistantArchitecture?.route(transcript).type!=='studio_command'&&isEchoOfAssistant(transcript)){if(status)status.textContent='پژواک صدای دستیار تشخیص داده شد و ارسال نشد.';if(input){input.value='';input.dispatchEvent(new Event('input',{bubbles:true}))}return}
  if(input){input.value=transcript;input.dispatchEvent(new Event('input',{bubbles:true}))}
  if(status)status.textContent='متن نهایی آماده شد؛ یک‌بار به دستیار ارسال می‌شود…';
  try{await agentRun(transcript)}catch(error){agentSay('اجرای فرمان صوتی ناموفق بود: '+(error?.message||String(error)),'agent-warning')}
