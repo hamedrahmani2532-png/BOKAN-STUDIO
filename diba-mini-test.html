@@ -74,7 +74,7 @@ footer{border-top:1px solid var(--line);margin-top:22px;padding-top:14px}
 </footer>
 </main>
 <script type="module">
-import { Wllama, LoggerWithoutDebug } from 'https://cdn.jsdelivr.net/npm/@wllama/wllama@4.0.0/esm/index.js';
+import { Wllama, LoggerWithoutDebug } from 'https://cdn.jsdelivr.net/npm/@wllama/wllama@4.1.0/esm/index.js';
 
 const $ = (id) => document.getElementById(id);
 const confirmBox = $('confirm');
@@ -122,19 +122,22 @@ async function loadModel() {
   let candidate = null;
   try {
     candidate = new Wllama(
-      { default: 'https://cdn.jsdelivr.net/npm/@wllama/wllama@4.0.0/esm/wasm/wllama.wasm' },
+      { default: 'https://cdn.jsdelivr.net/npm/@wllama/wllama@4.1.0/esm/wasm/wllama.wasm' },
       { allowOffline: true, parallelDownloads: 1, logger: LoggerWithoutDebug }
     );
     await candidate.loadModelFromHF(
       { repo: 'Dibachain/Diba-mini-GGUF', file: 'diba-mini-q4_k_m.gguf' },
       {
         n_ctx: 1024,
+        n_parallel: 1,
         n_gpu_layers: 0,
         token_embd_on_gpu: false,
         offload_kqv: false,
         n_threads: 1,
         n_batch: 64,
         n_ubatch: 32,
+        warmup: false,
+        reasoning: false,
         default_template_kwargs: { enable_thinking: false },
         progressCallback: updateProgress
       }
