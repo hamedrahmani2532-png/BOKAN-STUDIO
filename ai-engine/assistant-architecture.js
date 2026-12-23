@@ -15,13 +15,13 @@ const GREETINGS=/^(سلام|درود|صبح بخیر|عصر بخیر|شب بخی
 function route(raw){
  const text=norm(raw);
  if(!text)return {type:'conversation',text,reason:'empty'};
- if(GREETINGS.test(text))return {type:'conversation',text,reason:'greeting'};
+ if(GREETINGS.test(text))return {type:'conversation',text,reason:'greeting',invokeModel:false};
  const direct=DIRECT.find(item=>includesAny(text,item.terms));
  if(direct)return {type:'studio_command',text,action:direct.action};
  if(includesAny(text,DESIGN))return {type:'music_design',text};
- return {type:'conversation',text,reason:'ordinary_or_question'};
+ return {type:'conversation',text,reason:'ordinary_or_question',invokeModel:true};
 }
-const ACTIONS=new Set(['analyze_audio','play_audio','render_audio','export_wav','open_composer','open_library','open_projects','set_effect']);
+const ACTIONS=new Set(['analyze','effects','phonetics','open_composer','open_projects','open_library','choose_file','set_reverb','reset_fx','render','play','export_wav','status','help']);
 function buildContext(snapshot={}){
  return Object.freeze({
   activeFileName:typeof snapshot.fileName==='string'?snapshot.fileName.slice(0,160):null,
