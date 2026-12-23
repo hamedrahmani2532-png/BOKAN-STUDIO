@@ -229,21 +229,32 @@ test('BOKAN owner persona is loaded before the assistant and cached by the servi
   assert.ok(brain.includes('window.BokanPersona?.systemPrompt'));
 });
 
-test('local model loader validates GPU features and fails cleanly on worker errors or timeout',()=>{
+test('Diba loader is manual, CPU-only and exposes explicit unload controls',()=>{
   const brain=read('ai-engine/local-brain.js');
-  assert.ok(brain.includes('required_features'));
-  assert.ok(brain.includes("worker.addEventListener('error',onWorkerError)"));
-  assert.ok(brain.includes("worker.addEventListener('messageerror',onWorkerError)"));
-  assert.ok(brain.includes('60000'));
-  assert.ok(brain.includes('worker.terminate()'));
+  const html=read('index.html');
+  assert.ok(brain.includes('n_gpu_layers:0'));
+  assert.ok(brain.includes('n_ctx:1024'));
+  assert.ok(brain.includes("if(!confirm?.checked)throw Error"));
+  assert.ok(brain.includes('async function unload()'));
+  assert.ok(html.includes('id="bokanBrainConfirm"'));
+  assert.ok(html.includes('id="bokanBrainUnload"'));
 });
 
-test('conversation router bypasses Qwen for social chat and allows model only when needed',()=>{
+test('conversation router invokes Diba only for requests requiring the language model',()=>{
   const client=read('ai-engine/client.js');
   assert.ok(client.includes("const route=window.BokanAgentCore?.route(raw"));
   assert.ok(client.includes("route.route==='chat'&&route.reply&&!route.invokeModel"));
-  assert.ok(client.includes("route.invokeModel&&window.BokanLocalBrain?.isReady()"));
-  assert.ok(client.includes("if(!explicit[intent.command]?.test(raw))"));
-  assert.ok(client.includes("reasoning?.intent==='explain'"));
-  assert.ok(client.includes("پیامت را دریافت کردم"));
+  assert.ok(client.includes('route.invokeModel&&window.BokanLocalBrain?.isReady()'));
+  assert.ok(client.includes('window.BokanLocalBrain.interpret(raw'));
+  assert.ok(client.includes('window.BokanLocalBrain){'));
+  assert.ok(client.includes('پیامت را دریافت کردم'));
+});
+
+test('Persian replies use Persian TTS even when Arabic is selected; Arabic text keeps Arabic voice',()=>{
+  const client=read('ai-engine/client.js');
+  assert.ok(client.includes('function detectAgentSpeechLanguage'));
+  assert.ok(client.includes("return 'fa-IR'"));
+  assert.ok(client.includes("return 'ar-SA'"));
+  assert.ok(client.includes('const lang=detectAgentSpeechLanguage(text)'));
+});
 });
