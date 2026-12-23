@@ -27,6 +27,7 @@ jobs:
           node --check snow.js
           node --check sw.js
           node --check media.js
+          node --check ai-engine/assistant-architecture.js
           node --check ai-engine/client.js
           node --check ai-engine/speech-input-core.js
           node --check ai-engine/phonetics.js
@@ -41,4 +42,4 @@ jobs:
         run: python -m py_compile ai-engine/server.py
 
       - name: Run automated tests
-        run: node --test tests/*.test.js
+        run: node --test tests/*.test.js ai-engine/assistant-architecture.test.js
