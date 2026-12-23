@@ -1,5 +1,5 @@
 (()=>{'use strict';
-const norm=value=>String(value??'').normalize('NFKC').replace(/[يى]/g,'ی').replace(/ك/g,'ک').replace(/\u0640/g,'').replace(/(^|\s)رو(?=\s)/g,'$1را').replace(/\s+/g,' ').trim().toLowerCase();
+const norm=value=>String(value??'').normalize('NFKC').replace(/[يى]/g,'ی').replace(/ك/g,'ک').replace(/[\u200c\u0640]/g,' ').replace(/[‐‑‒–—-]/g,' ').replace(/(^|\s)رو(?=\s|$)/g,'$1را').replace(/\s+/g,' ').trim().toLowerCase();
 const includesAny=(value,terms)=>terms.some(term=>value.includes(norm(term)));
 const DIRECT=[
  {action:'analyze_audio',terms:['تحلیل فایل','تحلیل صدا','تحلیل موسیقی','آنالیز فایل','آنالیز صدا','بررسی فایل']},
@@ -10,12 +10,19 @@ const DIRECT=[
  {action:'open_library',terms:['کتابخانه را باز کن','دانشنامه را باز کن']},
  {action:'open_projects',terms:['پروژه ها را باز کن','پروژه‌ها را باز کن']}
 ];
+const NAVIGATION=[
+ {action:'open_composer',pattern:/(?:آهنگ\s*ساز|ملودی\s*ساز|کمپوزر).{0,24}(?:باز\s*کن|بازش\s*کن|برو|وارد\s*(?:شو)?|بریم|ببر)|(?:برو|بریم|وارد\s*(?:شو)?).{0,24}(?:آهنگ\s*ساز|ملودی\s*ساز|کمپوزر)/u},
+ {action:'open_library',pattern:/(?:کتابخانه|دانشنامه).{0,24}(?:باز\s*کن|بازش\s*کن|برو|وارد\s*(?:شو)?)|(?:برو|وارد\s*(?:شو)?).{0,24}(?:کتابخانه|دانشنامه)/u},
+ {action:'open_projects',pattern:/(?:پروژه(?:\s*ها)?).{0,24}(?:باز\s*کن|بازش\s*کن|برو|وارد\s*(?:شو)?)|(?:برو|وارد\s*(?:شو)?).{0,24}پروژه/u}
+];
 const DESIGN=['آهنگ بساز','ملودی بساز','موسیقی بساز','قطعه بساز','تنظیم موسیقی طراحی کن','ساختار قطعه طراحی کن'];
 const GREETINGS=/^(سلام|درود|صبح بخیر|عصر بخیر|شب بخیر|خسته نباشی|خسته نباشید|ممنون|متشکرم|سپاس|مرسی|خوبی|چطوری|چه خبر)[!.؟\s]*$/u;
 function route(raw){
  const text=norm(raw);
  if(!text)return {type:'conversation',text,reason:'empty'};
  if(GREETINGS.test(text))return {type:'conversation',text,reason:'greeting',invokeModel:false};
+ const navigation=NAVIGATION.find(item=>item.pattern.test(text));
+ if(navigation)return {type:'studio_command',text,action:navigation.action};
  const direct=DIRECT.find(item=>includesAny(text,item.terms));
  if(direct)return {type:'studio_command',text,action:direct.action};
  if(includesAny(text,DESIGN))return {type:'music_design',text};
