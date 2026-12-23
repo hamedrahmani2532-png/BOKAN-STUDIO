@@ -118,12 +118,63 @@ function parseReply(raw){
  return {route:'command',command,reply:parsed.reply};
 }
 const HISTORY_KEY='bokan.assistant.conversation.v2';
-const MAX_HISTORY_MESSAGES=16;
+// Token budget: the model window holds system prompt + history + current message + reply.
+const CONTEXT_WINDOW=4096,REPLY_TOKENS=640,SAFETY_TOKENS=128,MESSAGE_OVERHEAD=8,HISTORY_TOKEN_LIMIT=900;
+const MAX_STORED_MESSAGES=40,MAX_STORED_CHARS=8000;
+let memoryHistory=[];
+const validEntry=x=>x&&['user','assistant'].includes(x.role)&&typeof x.content==='string';
 function readHistory(){
- try{const value=JSON.parse(localStorage.getItem(HISTORY_KEY)||'[]');return Array.isArray(value)?value.filter(x=>x&&['user','assistant'].includes(x.role)&&typeof x.content==='string').slice(-MAX_HISTORY_MESSAGES):[]}catch{return []}
+ try{const value=JSON.parse(localStorage.getItem(HISTORY_KEY)||'[]');return Array.isArray(value)?value.filter(validEntry):[]}catch{return memoryHistory.slice()}
 }
-function writeHistory(history){try{localStorage.setItem(HISTORY_KEY,JSON.stringify(history.slice(-MAX_HISTORY_MESSAGES)))}catch{}}
-function clearHistory(){try{localStorage.removeItem(HISTORY_KEY)}catch{}}
+// Turns are always [user, assistant] pairs, so trimming never leaves half a turn.
+function toTurns(history){
+ const turns=[];
+ for(let i=0;i+1<history.length;i++)if(history[i].role==='user'&&history[i+1].role==='assistant'){turns.push([history[i],history[i+1]]);i++}
+ return turns;
+}
+function writeHistory(history){
+ const turns=toTurns(history);
+ const size=()=>turns.reduce((n,[u,a])=>n+u.content.length+a.content.length,0);
+ while(turns.length>1&&(turns.length*2>MAX_STORED_MESSAGES||size()>MAX_STORED_CHARS))turns.shift();
+ memoryHistory=turns.flat();
+ try{localStorage.setItem(HISTORY_KEY,JSON.stringify(memoryHistory))}catch{}
+}
+function clearHistory(){memoryHistory=[];try{localStorage.removeItem(HISTORY_KEY)}catch{}}
+function remember(userText,replyText,command=null){
+ const user=String(userText??'').trim(),reply=String(replyText??'').trim();
+ if(!user||!reply)return;
+ const answer={role:'assistant',content:command?'گزارش فرمان «'+command.text+'»: '+reply:reply};
+ if(command)answer.command={name:command.name,text:command.text};
+ writeHistory([...readHistory(),{role:'user',content:user},answer]);
+}
+function lastCommand(){return readHistory().reverse().find(x=>x.command?.text)?.command||null}
+async function countTokens(text){
+ try{if(typeof engine?.tokenize==='function')return (await engine.tokenize(text)).length+MESSAGE_OVERHEAD}catch{}
+ return Math.ceil(text.length/1.6)+MESSAGE_OVERHEAD;
+}
+const asModelMessages=([user,answer])=>[{role:'user',content:user.content},{role:'assistant',content:JSON.stringify({reply:answer.content,action:null})}];
+// Newest turns first; older turns are dropped whole once the budget is full.
+async function historyWithin(budget){
+ const kept=[];let used=0;
+ const turns=toTurns(readHistory());
+ for(let i=turns.length-1;i>=0;i--){
+  let messages=asModelMessages(turns[i]);
+  const cost=async list=>(await countTokens(list[0].content))+(await countTokens(list[1].content));
+  let tokens=await cost(messages);
+  // Only a very long latest chat answer is shortened (and marked); commands stay whole.
+  if(!kept.length&&tokens>budget&&!turns[i][1].command){
+   let answer=turns[i][1].content;
+   while(tokens>budget&&answer.length>80){
+    answer=answer.slice(0,Math.floor(answer.length*.7));
+    messages=asModelMessages([turns[i][0],{content:answer+' …[ادامه حذف شد]'}]);
+    tokens=await cost(messages);
+   }
+  }
+  if(used+tokens>budget)break;
+  used+=tokens;kept.unshift(...messages);
+ }
+ return kept;
+}
 function generate(request){
  const current=engine;
  return new Promise((resolve,reject)=>{
@@ -139,17 +190,27 @@ function generate(request){
 }
 async function interpret(message,context={}){
  if(!ready||!engine)throw Error('مغز هوشمند هنوز بارگیری نشده است؛ برای جلوگیری از پاسخ ساختگی، مکالمه اجرا نشد.');
- const text=String(message??'').trim().slice(0,1800);
+ const text=String(message??'').trim();
  if(!text)throw Error('پیام خالی است.');
  const compact=window.BokanAssistantArchitecture.buildContext(context);
  const system=window.BokanPersona?.systemPrompt||'تو دستیار گفت‌وگویی BOKAN STUDIO هستی؛ ابتدا مکالمه را بفهم و فقط فرمان‌های مجاز را پیشنهاد کن.';
- const user='وضعیت لحظه‌ای استودیو: '+JSON.stringify(compact)+'\nپیام کاربر: '+text+'\nفقط یک شیء JSON معتبر برگردان با ساختار دقیق {"reply":"پاسخ طبیعی فارسی","action":null}. اگر کاربر صریحاً فرمان اجرایی خواست، action را فقط با یکی از نام‌های analyze، effects، phonetics، open_composer، open_projects، open_library، choose_file، set_reverb، reset_fx، render، play، export_wav، status یا help و به شکل {"name":"نام فرمان","params":{}} قرار بده؛ برای set_reverb مقدار عددی value را در params قرار بده. در غیر این صورت action باید null باشد. هیچ متن یا Markdown بیرون JSON ننویس.';
- const result=await generate({messages:[{role:'system',content:system},{role:'user',content:user}],temperature:0.45,top_p:0.85,max_tokens:768,extra_body:{enable_thinking:false}});
+ const user='وضعیت لحظه‌ای استودیو: '+JSON.stringify(compact)+'\nپیام کاربر: '+text+'\nپیام‌های قبلی بخش همین گفت‌وگو هستند؛ «همان»، «این» و «قبلی» را با آن‌ها بفهم و پاسخ قبلی را تکرار نکن. «گزارش فرمان» مربوط به گذشته است.\nفقط یک شیء JSON معتبر برگردان با ساختار دقیق {"reply":"پاسخ طبیعی فارسی","action":null}. اگر کاربر صریحاً فرمان اجرایی خواست، action را فقط با یکی از نام‌های analyze، effects، phonetics، open_composer، open_projects، open_library، choose_file، set_reverb، reset_fx، render، play، export_wav، status یا help و به شکل {"name":"نام فرمان","params":{}} قرار بده؛ برای set_reverb مقدار عددی value را در params قرار بده. در غیر این صورت action باید null باشد. هیچ متن یا Markdown بیرون JSON ننویس.';
+ // The current message is never cut: it either fits completely or is refused.
+ const room=CONTEXT_WINDOW-REPLY_TOKENS-SAFETY_TOKENS-await countTokens(system)-await countTokens(user);
+ if(room<0)throw Error('این پیام برای مدل خیلی بلند است؛ آن را در چند پیام کوتاه‌تر بفرست.');
+ const history=await historyWithin(Math.min(HISTORY_TOKEN_LIMIT,room));
+ const request=past=>({messages:[{role:'system',content:system},...past,{role:'user',content:user}],temperature:0.45,top_p:0.85,max_tokens:REPLY_TOKENS,extra_body:{enable_thinking:false}});
+ let result;
+ try{result=await generate(request(history))}
+ catch(error){
+  if(!history.length||!/context.?window|exceed/i.test(error.message))throw error;
+  result=await generate(request([]));
+ }
  const parsed=parseReply(result.choices?.[0]?.message?.content||'');
  if(!parsed.reply)throw Error('مدل پاسخ قابل نمایش تولید نکرد.');
  return parsed;
 }
-const api={initialize,interpret,clearHistory,isReady:()=>ready,getStatus:()=>({...state}),stop(){if(engine?.interruptGenerate)engine.interruptGenerate()}};
+const api={initialize,interpret,clearHistory,remember,lastCommand,isReady:()=>ready,getStatus:()=>({...state}),stop(){if(engine?.interruptGenerate)engine.interruptGenerate()}};
 window.BokanLocalBrain=api;
 $('bokanBrainLoad')?.addEventListener('click',()=>initialize().catch(()=>{}));
 status('مغز هوشمند هنوز بارگیری نشده است. برای دریافت اولیه مدل به اینترنت و فضای ذخیره‌سازی نیاز است.');

@@ -239,7 +239,7 @@ test('four-layer router bypasses Qwen for greetings and routes commands/design s
   assert.ok(client.includes("route.invokeModel&&window.BokanLocalBrain?.isReady()"));
   assert.ok(brain.includes('buildContext(context)'));
   assert.ok(brain.includes('parseModelJSON'));
-  assert.ok(!brain.includes('...history'));
+  assert.ok(brain.includes('historyWithin(Math.min(HISTORY_TOKEN_LIMIT,room))'));
 });
 
 

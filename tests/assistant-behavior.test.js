@@ -98,6 +98,96 @@ test('messages sent while busy are processed once, in order', async () => {
   assert.deepEqual(box.log().filter(([k]) => k === 'agent-system').map(([, t]) => t), ['پاسخ 1', 'پاسخ 2', 'پاسخ 3', 'پاسخ 4']);
 });
 
+// Real client + real brain; only the WebLLM engine is faked (1 token per 2 characters).
+async function studio(reply, { ready = true, store } = {}) {
+  const requests = [];
+  class Worker { constructor() { Object.assign(this, element()); } terminate() {} }
+  const webllm = {
+    prebuiltAppConfig: { model_list: [{ model_id: 'Qwen3-1.7B-q4f32_1-MLC' }] },
+    CreateWebWorkerMLCEngine: async () => ({
+      tokenize: async (text) => new Array(Math.ceil(text.length / 2)),
+      chat: { completions: { create: async (request) => { requests.push(request); return { choices: [{ message: { content: reply(requests.length) } }] }; } } },
+    }),
+  };
+  const box = sandbox({ Worker, __webllm: webllm, Event: class Event {}, navigator: { gpu: { requestAdapter: async () => ({ features: new Set() }) } } });
+  if (store) box.context.localStorage = store;
+  box.load('ai-engine/assistant-architecture.js');
+  box.load('ai-engine/agent-core.js');
+  box.load('ai-engine/local-brain.js', (s) => s.replace("await import('https://esm.run/@mlc-ai/web-llm@0.2.89')", 'window.__webllm'));
+  box.load('ai-engine/client.js');
+  if (ready) await box.context.BokanLocalBrain.initialize();
+  box.run = (text) => box.context.BokanMobileAgent.run(text);
+  box.last = () => box.$('mobileAgentLog').children.at(-1).textContent;
+  box.past = () => requests.at(-1).messages.slice(1, -1).map((m) => m.content);
+  box.requests = requests;
+  return box;
+}
+const json = (reply, action = null) => JSON.stringify({ reply, action });
+
+test('the model receives earlier chat turns and executed commands with their results', async () => {
+  const box = await studio((n) => json('پاسخ ' + n));
+  await box.run('یک تنظیم برای آهنگ حجاز پیشنهاد بده');
+  await box.run('ریورب را روی ۲۰ درصد تنظیم کن');
+  await box.run('درباره همان تنظیم بیشتر بگو');
+  const past = box.past();
+  assert.equal(past.length, 4);
+  assert.match(past[0], /حجاز/);
+  assert.match(past[1], /پاسخ 1/);
+  assert.match(past[3], /گزارش فرمان.*ریورب روی 20 درصد/);
+});
+
+test('history stays within the token budget, drops oldest whole turns, never cuts the current message', async () => {
+  const box = await studio(() => json('ج'.repeat(300)));
+  for (let i = 1; i <= 8; i++) await box.run('سؤال شماره ' + i + ' ' + 'ب'.repeat(100));
+  const past = box.past();
+  assert.ok(past.length >= 2 && past.length < 14 && past.length % 2 === 0, String(past.length));
+  assert.ok(past.reduce((n, t) => n + Math.ceil(t.length / 2) + 8, 0) <= 900);
+  assert.match(past.at(-2), /شماره 7/);
+  assert.ok(!past.some((t) => t.includes('شماره 1 ')));
+  const long = 'کلمه '.repeat(300).trim();
+  await box.run(long);
+  assert.ok(box.requests.at(-1).messages.at(-1).content.includes(long));
+  const before = box.requests.length;
+  await box.run('ا'.repeat(9000));
+  assert.equal(box.requests.length, before);
+  assert.match(box.last(), /خیلی بلند/);
+});
+
+test('a very long latest answer is shortened and marked instead of erasing memory', async () => {
+  const box = await studio((n) => json(n === 1 ? 'د'.repeat(1800) : 'باشه'));
+  await box.run('توضیح کامل بده');
+  await box.run('همان را خلاصه کن');
+  assert.equal(box.past().length, 2);
+  assert.match(box.past()[1], /ادامه حذف شد/);
+});
+
+test('"do it again" repeats the last command, even without the model', async () => {
+  const box = await studio(() => json('x'), { ready: false });
+  await box.run('آهنگ‌ساز را باز کن');
+  await box.run('دوباره انجامش بده');
+  assert.equal(box.$('[data-page="composer"]').clicks, 2);
+});
+
+test('a model action that is rejected is not presented as done', async () => {
+  const box = await studio(() => json('انجام شد', { name: 'set_reverb', params: { value: 30 } }));
+  await box.run('کمی بیشترش کن');
+  assert.match(box.last(), /هیچ فرمانی اجرا نشد/);
+  assert.equal(box.$('fxReverb').value, '');
+});
+
+test('history survives a reload and the clear button really removes it', async () => {
+  const data = new Map();
+  const store = { getItem: (k) => data.get(k) ?? null, setItem: (k, v) => data.set(k, v), removeItem: (k) => data.delete(k) };
+  await (await studio(() => json('یادم ماند'), { store })).run('اسم قطعه من سپیده است');
+  const box = await studio(() => json('باشه'), { store });
+  await box.run('اسم قطعه چه بود');
+  assert.match(box.past()[0], /سپیده/);
+  for (const fn of box.$('agentClearHistory').listeners.click) fn();
+  assert.equal(data.size, 0);
+  await box.run('اسم قطعه چه بود');
+  assert.equal(box.past().length, 0);
+});
+
 async function brain(outputs, timers = {}) {
   const workers = [], requests = [];
   class Worker extends Object {
