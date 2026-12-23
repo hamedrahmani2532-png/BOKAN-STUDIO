@@ -4,7 +4,7 @@ const includesAny=(value,terms)=>terms.some(term=>value.includes(norm(term)));
 const DIRECT=[
  {action:'analyze_audio',terms:['تحلیل فایل','تحلیل صدا','تحلیل موسیقی','آنالیز فایل','آنالیز صدا','بررسی فایل']},
  {action:'play_audio',terms:['فایل را پخش کن','صدا را پخش کن','پخش کن']},
- {action:'render_audio',terms:['پردازش را اجرا کن','رندر کن','اعمال افکت را اجرا کن']},
+ {action:'render_audio',terms:['پردازش را اجرا کن','رندر کن','اعمال افکت را اجرا کن','اعمال کن افکت','افکت را اعمال کن','اعمال افکت','افکت اعمال کن','افکت را اجرا کن']},
  {action:'export_wav',terms:['خروجی wav بگیر','خروجی وی ای وی بگیر','دانلود wav']},
  {action:'open_composer',terms:['آهنگ ساز را باز کن','آهنگ‌ساز را باز کن','برو به آهنگ ساز']},
  {action:'open_library',terms:['کتابخانه را باز کن','دانشنامه را باز کن']},
