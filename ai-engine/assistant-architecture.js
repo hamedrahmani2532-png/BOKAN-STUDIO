@@ -1,5 +1,5 @@
 (()=>{'use strict';
-const norm=value=>String(value??'').normalize('NFKC').replace(/[يى]/g,'ی').replace(/ك/g,'ک').replace(/\u0640/g,'').replace(/\s+/g,' ').trim().toLowerCase();
+const norm=value=>String(value??'').normalize('NFKC').replace(/[يى]/g,'ی').replace(/ك/g,'ک').replace(/\u0640/g,'').replace(/(^|\s)رو(?=\s)/g,'$1را').replace(/\s+/g,' ').trim().toLowerCase();
 const includesAny=(value,terms)=>terms.some(term=>value.includes(norm(term)));
 const DIRECT=[
  {action:'analyze_audio',terms:['تحلیل فایل','تحلیل صدا','تحلیل موسیقی','آنالیز فایل','آنالیز صدا','بررسی فایل']},
