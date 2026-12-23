@@ -298,7 +298,7 @@ const agentPersona=window.BokanPersona?.voicePersona||'تو دستیار حرف�
  $('agentVoiceTestBtn')?.addEventListener('click',()=>{unlockAgentSpeech();sayAgentText('سلام. این یک آزمایش صدای دستیار بوکان است. اگر این جمله را می‌شنوی، خروجی صوتی فعال است.')});
  for(const [id,out] of [['agentVoiceRate','agentVoiceRateOut'],['agentVoicePitch','agentVoicePitchOut']])$(id)?.addEventListener('input',e=>{set(out,Number(e.target.value).toFixed(2))});
  $('agentVoiceVolume')?.addEventListener('input',e=>set('agentVoiceVolumeOut',Math.round(Number(e.target.value)*100)+'%'));
- let agentBusy=false,agentLastAssistantTexts=[];
+ let agentBusy=false,agentLastAssistantTexts=[],agentQueue=[];
  function normalizeAgentText(value){
   return String(value||'').normalize('NFKC').replace(/[يى]/g,'ی').replace(/ك/g,'ک').replace(/\s+/g,' ').trim().toLowerCase();
  }
@@ -329,7 +329,13 @@ async function agentRun(raw,options={}){
  const original=String(raw??'');
  let q=original.trim().toLowerCase();
  if(!q)return;
- if(agentBusy&&!options.force){return}
+ if(agentBusy&&!options.force){
+  if(options.hideUser)return;
+  if(agentQueue.length>=5){agentSay('صف دستیار پر است؛ پس از پایان پردازش فعلی دوباره پیام را بفرست.','agent-warning');return}
+  agentQueue.push({raw:original,options:{...options,force:false}});
+  agentSay('پیامت دریافت شد و پس از پایان پاسخ فعلی پردازش می‌شود.','agent-warning');
+  return;
+ }
  // Ignore speech/TTS echo of the assistant's own recent replies
  if(!options.hideUser&&!options.skipBrain&&isEchoOfAssistant(original)){
   const status=$('agentVoiceStatus');
@@ -340,15 +346,7 @@ async function agentRun(raw,options={}){
  const hasFile=!!state.buffer;
  try{
  if(!options.hideUser)agentSay(original,'agent-user');
- // Deterministic navigation must never depend on the local conversation model.
- const navigationText=original.normalize('NFKC').replace(/[يى]/g,'ی').replace(/ك/g,'ک').replace(/\u0640/g,'').replace(/[‌\-]/g,' ').replace(/\s+/g,' ').trim().toLowerCase();
- const asksComposer=/(?:آهنگ\s*ساز|ملودی\s*ساز|کمپوزر)/u.test(navigationText)&&/(?:باز\s*کن|برو|وارد\s*(?:شو)?|ببر|بریم|برو\s+به)/u.test(navigationText);
- if(asksComposer){
-  const composerTab=document.querySelector('[data-page="composer"]');
-  if(composerTab){composerTab.click();agentSay('بخش آهنگ‌ساز باز شد.');}
-  else agentSay('دکمهٔ ورود به آهنگ‌ساز در صفحه پیدا نشد؛ مسیر ناوبری رابط کاربری باید بررسی شود.','agent-warning');
-  return;
- }
+ // Navigation and direct studio commands are resolved by the deterministic router.
  const frontDoor=window.BokanAssistantArchitecture?.route(raw);
   const directCommandText={analyze_audio:'فایل صوتی را تحلیل کن',play_audio:'فایل را پخش کن',render_audio:'پردازش را اجرا کن',export_wav:'خروجی WAV بگیر',open_composer:'برو به آهنگ‌ساز',open_library:'برو به کتابخانه',open_projects:'برو به پروژه‌ها'};
   const isDirectStudioCommand=frontDoor?.type==='studio_command'&&!!directCommandText[frontDoor.action];
@@ -384,7 +382,7 @@ async function agentRun(raw,options={}){
     if(!explicit[intent.command]?.test(raw)){if(intent.reply)agentSay(intent.reply);else if(reasoning)agentSay(window.BokanAgentCore.format(reasoning));return}
     const commands={analyze:'فایل صوتی را تحلیل کن',effects:'افکت‌شناسی فایل',phonetics:'تحلیل آواشناسی',open_composer:'برو به آهنگ‌ساز',open_projects:'برو به پروژه‌ها',open_library:'برو به کتابخانه',choose_file:'فایل را انتخاب کن',set_reverb:'ریورب را روی '+intent.value+' درصد تنظیم کن',reset_fx:'افکت‌ها را بازنشانی کن',render:'پردازش را اجرا کن',play:'فایل را پخش کن',export_wav:'خروجی WAV بگیر',status:'وضعیت فایل فعلی را بگو',help:'راهنما'};
     const normalized=commands[intent.command];
-    if(normalized){await agentRun(normalized,{skipBrain:true,hideUser:true});return}
+    if(normalized){q=normalized.toLowerCase();options={...options,skipBrain:true,hideUser:true}}
    }else if(intent.reply){agentSay(intent.reply);return}
   }catch(error){agentSay('مدل مکالمه‌ای نتوانست این پیام را پردازش کند: '+(error.message||String(error))+'؛ برای جلوگیری از پاسخ تکراری، پاسخ حدسی جایگزین نمی‌کنم.','agent-warning');return}
  }
@@ -420,7 +418,7 @@ async function agentRun(raw,options={}){
  }
  if(reasoning){agentSay(window.BokanAgentCore.format(reasoning),'agent-system');return}
  agentSay('پیامت دریافت شد، اما هنوز مسیر مناسبی برای پاسخ به آن پیدا نکردم. لطفاً درخواستت را کمی روشن‌تر بنویس.','agent-warning');
- }finally{agentBusy=false}
+ }finally{agentBusy=false;if(agentQueue.length){const next=agentQueue.shift();window.setTimeout(()=>{agentRun(next.raw,next.options).catch(error=>agentSay('اجرای پیام در صف ناموفق بود: '+(error?.message||String(error)),'agent-warning'))},0)}}
 }
 window.BokanMobileAgent={run:agentRun,getStatus:()=>({file:state.file?.name||null,duration:state.buffer?.duration||null,processed:!!state.processed}),persona:agentPersona};
 $('mobileAgentForm')?.addEventListener('submit',async e=>{
