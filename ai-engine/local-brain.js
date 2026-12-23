@@ -2,7 +2,7 @@
 const MODEL_PREFIX='Qwen3-1.7B';
 const CACHE_BACKEND='cache';
 const $=id=>document.getElementById(id);
-const IDLE_UNLOAD_MS=60000;
+const IDLE_UNLOAD_MS=30000;
 let engine=null,worker=null,loading=null,ready=false,idleTimer=null;
 const state={status:'idle',model:null,error:null};
 function releaseEngine(){
@@ -24,6 +24,7 @@ function scheduleIdleUnload(){
 function unloadForPageExit(){
  if(!ready)return;
  releaseEngine();state.status='idle';
+ status('موتور محلی هنگام خروج از صفحه برای آزادسازی حافظه گوشی خاموش شد.','idle');
 }
 function status(message,kind='info'){
  const el=$('bokanBrainStatus');if(el){el.textContent=message;el.dataset.state=kind}
@@ -77,6 +78,13 @@ async function initialize(){
     }})()}
    })).then(value=>finish(resolve,value),error=>finish(reject,error));
   });
+  const onWorkerCrash=event=>{
+   const detail=event?.message||'ارتباط Worker مدل قطع شد.';
+   releaseEngine();state.status='error';state.error=Error(detail);
+   status('موتور هوش مصنوعی متوقف شد تا منابع گوشی آزاد شوند. برای تلاش دوباره، فعال‌سازی را دستی بزن.','error');
+  };
+  worker.addEventListener('error',onWorkerCrash);
+  worker.addEventListener('messageerror',onWorkerCrash);
   ready=true;state.status='ready';const vram=Number.isFinite(selected.vram_required_MB)?' · حافظه گرافیکی تخمینی '+(selected.vram_required_MB/1024).toFixed(1)+' GB':'';
   status('مغز هوشمند محلی فعال است · '+selected.model_id+vram+' · خاموشی خودکار پس از ۶۰ ثانیه بی‌کاری','ready');
   scheduleIdleUnload();
