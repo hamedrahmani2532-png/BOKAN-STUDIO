@@ -257,4 +257,3 @@ test('Persian replies use Persian TTS even when Arabic is selected; Arabic text 
   assert.ok(client.includes("return 'ar-SA'"));
   assert.ok(client.includes('const lang=detectAgentSpeechLanguage(text)'));
 });
-});
