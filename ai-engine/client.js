@@ -340,6 +340,15 @@ async function agentRun(raw,options={}){
  const hasFile=!!state.buffer;
  try{
  if(!options.hideUser)agentSay(original,'agent-user');
+ // Deterministic navigation must never depend on the local conversation model.
+ const navigationText=original.normalize('NFKC').replace(/[يى]/g,'ی').replace(/ك/g,'ک').replace(/\u0640/g,'').replace(/[‌\-]/g,' ').replace(/\s+/g,' ').trim().toLowerCase();
+ const asksComposer=/(?:آهنگ\s*ساز|ملودی\s*ساز|کمپوزر)/u.test(navigationText)&&/(?:باز\s*کن|برو|وارد\s*(?:شو)?|ببر|بریم|برو\s+به)/u.test(navigationText);
+ if(asksComposer){
+  const composerTab=document.querySelector('[data-page="composer"]');
+  if(composerTab){composerTab.click();agentSay('بخش آهنگ‌ساز باز شد.');}
+  else agentSay('دکمهٔ ورود به آهنگ‌ساز در صفحه پیدا نشد؛ مسیر ناوبری رابط کاربری باید بررسی شود.','agent-warning');
+  return;
+ }
  const frontDoor=window.BokanAssistantArchitecture?.route(raw);
   const directCommandText={analyze_audio:'فایل صوتی را تحلیل کن',play_audio:'فایل را پخش کن',render_audio:'پردازش را اجرا کن',export_wav:'خروجی WAV بگیر',open_composer:'برو به آهنگ‌ساز',open_library:'برو به کتابخانه',open_projects:'برو به پروژه‌ها'};
   const isDirectStudioCommand=frontDoor?.type==='studio_command'&&!!directCommandText[frontDoor.action];
