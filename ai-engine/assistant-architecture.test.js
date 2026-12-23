@@ -6,6 +6,10 @@ test('router separates greeting, studio command and music design',()=>{
  assert.equal(A.route('سلام').type,'conversation');
  assert.equal(A.route('فایل را پخش کن').type,'studio_command');
  assert.equal(A.route('یک ملودی بساز').type,'music_design');
+ assert.equal(A.route('آهنگ‌ساز رو باز کن').action,'open_composer');
+ assert.equal(A.route('بریم تو آهنگ‌ساز').action,'open_composer');
+ assert.equal(A.route('کتابخانه رو باز کن').action,'open_library');
+ assert.equal(A.route('برو به پروژه‌ها').action,'open_projects');
  assert.equal(A.route('چرا پاسخ تکراری است؟').type,'conversation');
 });
 test('compact context excludes raw audio and limits fields',()=>{
