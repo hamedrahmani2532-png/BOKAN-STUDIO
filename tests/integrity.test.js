@@ -241,3 +241,27 @@ test('four-layer router bypasses Qwen for greetings and routes commands/design s
   assert.ok(brain.includes('parseModelJSON'));
   assert.ok(!brain.includes('...history'));
 });
+
+
+test('direct studio commands bypass the local-model readiness gate',()=>{
+  const architecture=require('../ai-engine/assistant-architecture.js');
+  const client=read('ai-engine/client.js');
+  const command=architecture.route('یک افکتار اعمال کن افکت');
+  assert.equal(command.type,'studio_command');
+  assert.equal(command.action,'render_audio');
+  const directAt=client.indexOf('const isDirectStudioCommand=');
+  const gateAt=client.indexOf("route.invokeModel&&!window.BokanLocalBrain?.isReady()");
+  assert.ok(directAt>=0&&gateAt>directAt,'direct route must be established before the model gate');
+  assert.ok(client.includes("if(isDirectStudioCommand)q=directCommandText[frontDoor.action].toLowerCase()"));
+  assert.ok(client.includes('اعمال.{0,12}افکت|افکت.{0,12}اعمال'));
+});
+
+test('greetings remain local while direct audio commands have explicit routes',()=>{
+  const architecture=require('../ai-engine/assistant-architecture.js');
+  assert.deepEqual(
+    [architecture.route('سلام').type,architecture.route('سلام').invokeModel],
+    ['conversation',false]
+  );
+  assert.equal(architecture.route('فایل را پخش کن').action,'play_audio');
+  assert.equal(architecture.route('خروجی WAV بگیر').action,'export_wav');
+});
