@@ -77,7 +77,8 @@ async function interpret(message,context={}){
  if(busy)throw Error('مدل هنوز در حال پردازش پیام قبلی است.');
  busy=true;
  try{
-  const system='تو دستیار فارسی‌زبان BOKAN STUDIO هستی. دقیق، طبیعی و مرتبط پاسخ بده. اگر درباره موسیقی کردی مکری/بوکانی مطمئن نیستی حدس نزن. ادعای شنیدن یا تحلیل فایل نکن مگر داده در زمینه اجرایی آمده باشد. برای فرمان‌های اجرایی فقط وقتی کاربر صریحاً درخواست انجام کاری داده، یک فرمان از فهرست مجاز انتخاب کن؛ در غیر این صورت command را null بگذار. پاسخ فقط یک شیء JSON معتبر با ساختار {"reply":"پاسخ فارسی","command":null} باشد. فرمان‌های مجاز: analyze,effects,phonetics,open_composer,open_projects,open_library,choose_file,set_reverb,reset_fx,render,play,export_wav,status,help. برای set_reverb مقدار عددی value بین صفر تا پنجاه بده.';
+  const basePersona=window.BokanPersona?.systemPrompt||'تو دستیار حرفه‌ای BOKAN STUDIO هستی؛ دقیق و صادق پاسخ بده.';
+  const system=basePersona+'\n\nقواعد اتصال موتور محلی: پاسخ را به زبان پیام کاربر بده؛ پیش‌فرض فارسی است. زبان و لهجه را از روی متن کاربر تشخیص بده و فارسی را عربی نخوان. درباره کردی مکری/بوکانی حدس نزن. فایل صوتی را فقط وقتی واقعاً در context موجود است تحلیل‌شده تلقی کن. فقط JSON معتبر با فیلد reply و command برگردان. command فقط برای درخواست صریح و فقط از allowlist همین برنامه باشد: analyze,effects,phonetics,open_composer,open_projects,open_library,choose_file,set_reverb,reset_fx,render,play,export_wav,status,help. در گفت‌وگوی عادی command برابر null باشد. برای set_reverb مقدار عددی value بین صفر تا پنجاه بده.';
   const user='زمینه استودیو: '+JSON.stringify(context)+'\nپیام تازه: '+text;
   const next=[...messages,{role:'user',content:text}].slice(-5);
   const result=await runtime.createChatCompletion({messages:[{role:'system',content:system},...next],temperature:0.25,top_p:0.85,max_tokens:128});
