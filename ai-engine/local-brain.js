@@ -2,8 +2,29 @@
 const MODEL_PREFIX='Qwen3-1.7B';
 const CACHE_BACKEND='cache';
 const $=id=>document.getElementById(id);
-let engine=null,worker=null,loading=null,ready=false;
+const IDLE_UNLOAD_MS=60000;
+let engine=null,worker=null,loading=null,ready=false,idleTimer=null;
 const state={status:'idle',model:null,error:null};
+function releaseEngine(){
+ clearTimeout(idleTimer);idleTimer=null;
+ const oldEngine=engine,oldWorker=worker;
+ engine=null;worker=null;ready=false;
+ try{oldEngine?.interruptGenerate?.()}catch{}
+ try{oldWorker?.terminate?.()}catch{}
+}
+function scheduleIdleUnload(){
+ clearTimeout(idleTimer);idleTimer=null;
+ if(!ready)return;
+ idleTimer=setTimeout(()=>{
+  if(!ready||loading)return;
+  releaseEngine();state.status='idle';
+  status('برای آزادسازی حافظه گوشی، موتور محلی پس از ۶۰ ثانیه بی‌کاری خاموش شد. برای استفاده دوباره، فعال‌سازی را دستی بزن.','idle');
+ },IDLE_UNLOAD_MS);
+}
+function unloadForPageExit(){
+ if(!ready)return;
+ releaseEngine();state.status='idle';
+}
 function status(message,kind='info'){
  const el=$('bokanBrainStatus');if(el){el.textContent=message;el.dataset.state=kind}
  const btn=$('bokanBrainLoad');if(btn){btn.disabled=kind==='loading';btn.textContent=kind==='loading'?'در حال آماده‌سازی…':ready?'مغز هوشمند آماده است':'فعال‌سازی مغز هوشمند'}
@@ -47,11 +68,18 @@ async function initialize(){
    worker.addEventListener('messageerror',onWorkerError);
    Promise.resolve().then(()=>create(worker,selected.model_id,{
     appConfig,
-    initProgressCallback:p=>{const pct=Number.isFinite(p?.progress)?Math.round(p.progress*100):null;status(pct===null?'در حال دریافت و آماده‌سازی مدل در Cache API…':('بارگیری/بازیابی مغز هوشمند '+pct+'٪ · Cache API'),'loading')}
+    initProgressCallback:(()=>{let lastAt=0,lastPct=null;return p=>{
+     const now=Date.now(),pct=Number.isFinite(p?.progress)?Math.round(p.progress*100):null;
+     if(pct===lastPct&&now-lastAt<500)return;
+     if(now-lastAt<500&&pct!==100)return;
+     lastAt=now;lastPct=pct;
+     status(pct===null?'در حال دریافت و آماده‌سازی مدل در Cache API…':('بارگیری/بازیابی مغز هوشمند '+pct+'٪ · Cache API'),'loading');
+    }})()}
    })).then(value=>finish(resolve,value),error=>finish(reject,error));
   });
   ready=true;state.status='ready';const vram=Number.isFinite(selected.vram_required_MB)?' · حافظه گرافیکی تخمینی '+(selected.vram_required_MB/1024).toFixed(1)+' GB':'';
-  status('مغز هوشمند محلی فعال است · '+selected.model_id+vram,'ready');
+  status('مغز هوشمند محلی فعال است · '+selected.model_id+vram+' · خاموشی خودکار پس از ۶۰ ثانیه بی‌کاری','ready');
+  scheduleIdleUnload();
   return true;
  })().catch(error=>{state.status='error';state.error=error;status('راه‌اندازی انجام نشد: '+(error?.message||String(error)),'error');if(worker){worker.terminate();worker=null}engine=null;ready=false;throw error}).finally(()=>{loading=null});
  return loading;
@@ -89,15 +117,20 @@ async function interpret(message,context={}){
  const history=readHistory();
  const user='وضعیت فعلی استودیو (زمینه اجرایی): '+JSON.stringify(context)+'\\nپیام جدید کاربر: '+text+'\\nخروجی دقیقاً یک شیء JSON باشد: {"reply":"پاسخ طبیعی فارسی","command":null}. command فقط برای فرمان اجرایی صریح در همین پیام جدید مجاز است؛ در غیر این صورت null. فرمان‌های مجاز را از دستور سیستم رعایت کن.';
  const messages=[{role:'system',content:system},...history,{role:'user',content:user}];
- const result=await engine.chat.completions.create({messages,temperature:0.62,top_p:0.88,max_tokens:512,frequency_penalty:0.25,extra_body:{enable_thinking:false}});
+ clearTimeout(idleTimer);idleTimer=null;
+ let result;
+ try{result=await engine.chat.completions.create({messages,temperature:0.62,top_p:0.88,max_tokens:512,frequency_penalty:0.25,extra_body:{enable_thinking:false}})}
+ finally{scheduleIdleUnload()}
  const parsed=parseReply(result.choices?.[0]?.message?.content||'');
  const reply=String(parsed.reply||'').trim();
  if(!reply)throw Error('مدل پاسخ قابل نمایش تولید نکرد؛ پیام در تاریخچه ثبت نشد.');
  writeHistory([...history,{role:'user',content:text},{role:'assistant',content:reply}]);
  return {...parsed,reply};
 }
-const api={initialize,interpret,clearHistory,isReady:()=>ready,getStatus:()=>({...state}),stop(){if(engine?.interruptGenerate)engine.interruptGenerate()}};
+const api={initialize,interpret,clearHistory,isReady:()=>ready,getStatus:()=>({...state}),stop(){try{engine?.interruptGenerate?.()}catch{}},unload:unloadForPageExit};
 window.BokanLocalBrain=api;
 $('bokanBrainLoad')?.addEventListener('click',()=>initialize().catch(()=>{}));
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')unloadForPageExit()});
+window.addEventListener('pagehide',unloadForPageExit);
 status('مغز هوشمند هنوز بارگیری نشده است. برای دریافت اولیه مدل به اینترنت و فضای ذخیره‌سازی نیاز است.');
 })();
