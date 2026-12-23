@@ -31,12 +31,6 @@
 .mobile-agent-shortcuts button{border-radius:18px;background:#171717;border-color:#343434}
 @media(max-width:520px){.mobile-agent-form{grid-template-columns:minmax(0,1fr) auto auto}.mobile-agent-form button{width:auto;min-width:54px;padding:0 10px}.mobile-agent-log{min-height:190px;max-height:45vh}.mobile-agent-panel{padding:12px;border-radius:15px}}
 
-.bokan-brain-controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:11px 12px;border:1px solid #343434;border-radius:12px;background:#0a0a0a}
-.bokan-brain-controls button{min-height:39px;border-radius:10px;background:#a91430}
-.bokan-brain-controls small{flex:1;min-width:170px;color:#aaa;font-size:11px;line-height:1.7}
-#bokanBrainStatus[data-state=ready]{color:#71d6a1}
-#bokanBrainStatus[data-state=error]{color:#ff8793}
-#bokanBrainStatus[data-state=loading]{color:#e8c77d}
 .bokan-speech-language{display:flex;align-items:center;gap:9px;color:#aaa;font-size:12px}
 .bokan-speech-language select{min-width:150px;padding:8px 10px;background:#111;color:#eee;border:1px solid #444;border-radius:9px}
 
