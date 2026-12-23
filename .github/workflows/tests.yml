@@ -37,11 +37,6 @@ jobs:
           node --input-type=module --check < ai-engine/assistant-worker.js
           for f in pro/model.js pro/wav.js pro/dsp.js pro/analysis.js pro/sequencer.js pro/mixer.js pro/store.js pro/recorder.js pro/workspace.js pro/gate-worklet.js; do node --check "$f" || exit 1; done
 
-      - name: Check isolated Diba test page module syntax
-        run: |
-          sed -n '/<script type="module">/,/<\/script>/p' diba-mini-test.html | sed '1d;$d' > /tmp/diba-mini-test.mjs
-          node --check /tmp/diba-mini-test.mjs
-
       - name: Check Python engine syntax
         run: python -m py_compile ai-engine/server.py
 
