@@ -349,37 +349,7 @@ async function agentRun(raw,options={}){
  const route=window.BokanAgentCore?.route(raw,{hasFile,buffer:state.buffer})||{route:'ambiguous',invokeModel:true};
  const reasoning=window.BokanAgentCore?.understand(raw,{hasFile,buffer:state.buffer})||null;
  if(route.route==='chat'&&route.reply&&!route.invokeModel){agentSay(route.reply);return}
- if(!options.skipBrain&&route.invokeModel&&!window.BokanLocalBrain?.isReady()){
-  agentSay('برای پاسخ‌گویی آزاد و پیوسته، مدل مکالمه‌ای هنوز فعال نیست. دکمه «فعال‌سازی مغز هوشمند» را بزن؛ تا قبل از بارگیری مدل، پاسخ ساختگی یا حدسی تولید نمی‌کنم.','agent-warning');
-  return;
- }
- if(!options.skipBrain&&route.invokeModel&&window.BokanLocalBrain?.isReady()){
-  try{
-   const intent=await window.BokanLocalBrain.interpret(raw,{hasFile,fileName:state.file?.name||null,duration:state.buffer?.duration||null});
-   if(intent.route==='command'){
-    const explicit={
-     analyze:/(?:تحلیل|آنالیز|بررسی).{0,24}(?:فایل|صدا|موسیقی|وکال)|(?:فایل|صدا|موسیقی|وکال).{0,24}(?:تحلیل|آنالیز|بررسی)/u,
-     effects:/(?:تحلیل|بررسی|شناخت).{0,20}افکت|افکت.?شناسی/u,
-     phonetics:/آواشناسی|هجابندی|حرکت.?گذاری|اعراب.?گذاری|تلفظ/u,
-     open_composer:/(?:باز کن|برو|برم|وارد|ورود).{0,20}(?:آهنگ.?ساز|ملودی|کمپوزر)|(?:آهنگ.?ساز|کمپوزر).{0,20}(?:باز کن|برو|وارد)/u,
-     open_projects:/(?:باز کن|برو|برم|وارد|ورود).{0,20}پروژه|پروژه.{0,20}(?:باز کن|برو|وارد)/u,
-     open_library:/(?:باز کن|برو|برم|وارد|ورود).{0,20}(?:کتابخانه|دانشنامه)|(?:کتابخانه|دانشنامه).{0,20}(?:باز کن|برو|وارد)/u,
-     choose_file:/(?:انتخاب|بارگذار).{0,20}فایل|فایل.{0,20}(?:انتخاب|بارگذار)/u,
-     set_reverb:/ریورب|ریبرب/u,
-     reset_fx:/بازنشانی|ریست.{0,12}افکت/u,
-     render:/پردازش|رندر|اعمال افکت/u,
-     play:/پخش|گوش بده|بشنو/u,
-     export_wav:/خروجی|دانلود|ذخیره|wav/u,
-     status:/وضعیت|فایل فعلی|چه فایلی/u,
-     help:/راهنما|کمک|چه قابلیت|چه کار/u
-    };
-    if(!explicit[intent.command]?.test(raw)){if(intent.reply)agentSay(intent.reply);else if(reasoning)agentSay(window.BokanAgentCore.format(reasoning));return}
-    const commands={analyze:'فایل صوتی را تحلیل کن',effects:'افکت‌شناسی فایل',phonetics:'تحلیل آواشناسی',open_composer:'برو به آهنگ‌ساز',open_projects:'برو به پروژه‌ها',open_library:'برو به کتابخانه',choose_file:'فایل را انتخاب کن',set_reverb:'ریورب را روی '+intent.value+' درصد تنظیم کن',reset_fx:'افکت‌ها را بازنشانی کن',render:'پردازش را اجرا کن',play:'فایل را پخش کن',export_wav:'خروجی WAV بگیر',status:'وضعیت فایل فعلی را بگو',help:'راهنما'};
-    const normalized=commands[intent.command];
-    if(normalized){await agentRun(normalized,{skipBrain:true,hideUser:true});return}
-   }else if(intent.reply){agentSay(intent.reply);return}
-  }catch(error){agentSay('مدل مکالمه‌ای نتوانست این پیام را پردازش کند: '+(error.message||String(error))+'؛ برای جلوگیری از پاسخ تکراری، پاسخ حدسی جایگزین نمی‌کنم.','agent-warning');return}
- }
+
  if(/افکت.?شناسی|شناخت افکت|تحلیل افکت|چه افکت/.test(q)){if(!hasFile){agentSay('برای افکت‌شناسی ابتدا فایل صوتی انتخاب کن.','agent-warning');return}if(!$('effectsAnalyzeBtn')){agentSay('پنل افکت‌شناسی هنوز بارگذاری نشده است.','agent-warning');return}$('effectsAnalyzeBtn').click();agentSay('تحلیل افکت‌ها آغاز شد؛ نتیجه در کارت افکت‌شناسی نمایش داده می‌شود.');return}
  if(/آواشناسی|هجابندی|حرکت.?گذاری|تحلیل هجا/.test(q)){agentSay('متن را در کارت موتور آواشناسی وارد کن و گویش را مشخص کن؛ سپس تحلیل را اجرا کن.');$('phoneticsInput')?.focus();return}
  const pct=q.match(/(?:ریورب|ریبرب|اکو|افکت)[^۰-۹0-9]{0,20}([۰-۹0-9]{1,2})\s*(?:درصد|٪|%)/);
@@ -400,13 +370,13 @@ async function agentRun(raw,options={}){
  if(/(?:وضعیت|فایل فعلی|چه فایلی)/.test(q)){agentSay(hasFile?'فایل فعلی: '+state.file.name+'، مدت '+fmtTime(state.buffer.duration)+'، '+state.buffer.sampleRate+' هرتز، '+state.buffer.numberOfChannels+' کانال.':'هنوز فایلی انتخاب نشده است.');return}
  if(reasoning?.intent==='explain'){
   const fallback=/(چرا|جواب نمی|پاسخ نمی|لالا|ساکت)/u.test(q)
-   ?'حق با توست؛ باید به پیامت پاسخ بدهم. پیام را دریافت کردم، اما موتور گفت‌وگوی آزاد در این لحظه فعال نیست. فرمان‌های مشخص استودیو فعال‌اند؛ برای پاسخ‌گویی آزاد باید موتور مکالمه‌ای بارگذاری شود.'
-   :'سؤالت را دریافت کردم. برای پاسخ توضیحی آزاد، موتور مکالمه‌ای باید فعال باشد؛ در غیر این صورت فقط می‌توانم قابلیت‌های اجرایی مشخص استودیو را انجام بدهم.';
+   ?'حق با توست؛ پیامت را دریافت کردم. فرمان‌های مشخص استودیو فعال‌اند، اما پاسخ‌گویی آزاد و عمومی در این نسخه در دسترس نیست.'
+   :'سؤالت را دریافت کردم. در این نسخه می‌توانم فرمان‌های مشخص استودیو را اجرا کنم؛ پاسخ‌گویی آزاد و عمومی فعلاً غیرفعال است.';
   agentSay(fallback,'agent-system');
   return;
  }
  if(reasoning?.intent==='conversation'){
-  const fallback=reasoning.reply||'پیامت را دریافت کردم. برای گفت‌وگوی آزاد باید موتور مکالمه‌ای را فعال کنی؛ اما می‌توانم فرمان‌های مشخص استودیو را همین حالا اجرا کنم.';
+  const fallback=reasoning.reply||'پیامت را دریافت کردم. گفت‌وگوی آزاد فعلاً غیرفعال است، اما می‌توانم فرمان‌های مشخص استودیو را اجرا کنم.';
   agentSay(fallback,'agent-system');
   return;
  }
