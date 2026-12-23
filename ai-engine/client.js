@@ -175,7 +175,7 @@ const agentPersona=window.BokanPersona?.voicePersona||'تو دستیار حرف�
  function selectedAgentLanguage(){return $('agentSpeechLang')?.value||'fa-IR'}
  function detectAgentSpeechLanguage(text,selected=selectedAgentLanguage()){
   const value=String(text||'').normalize('NFC');
-  if(/[پچژگک]/u.test(value)||/(?:^|[\s،؛,.!?])(من|شما|برای|این|آن|است|هست|هستم|می‌شود|می‌توانم|ممنون|خوب|چه|چرا|باید|دارم|کنم)(?=$|[\s،؛,.!?])/u.test(value))return 'fa-IR';
+  if(/[پچژگک]/u.test(value)||/(?:^|[\s،؛,.!?])(سلام|من|شما|برای|این|آن|است|هست|هستم|می‌شود|می‌توانم|ممنون|خوب|چه|چرا|باید|دارم|کنم)(?=$|[\s،؛,.!?])/u.test(value))return 'fa-IR';
   if(/(?:^|[\s،؛,.!?])(مرحبا|كيف|أنت|أنتم|شكرا|شكراً|هذا|هذه|أنا|نحن|هو|هي|في|مع|على|من)(?=$|[\s،؛,.!?])/u.test(value))return 'ar-SA';
   return selected;
  }
@@ -279,7 +279,7 @@ const agentPersona=window.BokanPersona?.voicePersona||'تو دستیار حرف�
   if(!$('agentVoiceEnabled')?.checked){if(status)status.textContent='پاسخ صوتی خاموش است؛ متن پاسخ نمایش داده می‌شود.';return}
   const text=String(message||'').trim().slice(0,700);if(!text)return;
   if(!agentSpeechUnlocked){queuedAgentSpeech=text;if(status)status.textContent='برای فعال‌کردن پخش، یک‌بار ارسال یا آزمایش صدای دستیار را لمس کن.';return}
-  const lang=selectedAgentLanguage();
+  const lang=detectAgentSpeechLanguage(text);
   if(String(lang).startsWith('fa')){
    agentTtsPendingText=text;
    ensureTinyAvaWorker();
