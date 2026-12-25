@@ -66,36 +66,6 @@ test('all local asset references are relative for /BOKAN-STUDIO/ hosting', () =>
 });
 
 
-test('Persian assistant uses the local tiny-ava TTS worker with model attribution', () => {
-  const html = read('index.html');
-  const client = read('ai-engine/client.js');
-  const worker = read('ai-engine/tts-worker.js');
-  const sw = read('sw.js');
-  assert.ok(exists('ai-engine/tts-worker.js'));
-  assert.ok(client.includes("new Worker('./ai-engine/tts-worker.js')"));
-  assert.ok(client.includes("if(String(lang).startsWith('fa'))"));
-  assert.ok(worker.includes('https://huggingface.co/mehdi-hf/tiny-ava/resolve/main/onnx/tiny-ava-v2.onnx'));
-  assert.ok(worker.includes('https://raw.githubusercontent.com/mallah yari/tiny-ava/188fd27c7df8a3672f06ccc172885916256b87e6/demo/assets/g2p/g2p_encoder.onnx'.replace('mallah yari','mallahyari')));
-  assert.ok(worker.includes('https://raw.githubusercontent.com/mallah yari/tiny-ava/188fd27c7df8a3672f06ccc172885916256b87e6/demo/assets/g2p/g2p_decoder.onnx'.replace('mallah yari','mallahyari')));
-  assert.ok(!worker.includes('huggingface.co/mehdi-hf/tiny-ava/resolve/main/demo/assets/g2p'));
-  assert.ok(sw.includes("'./ai-engine/tts-worker.js'"));
-  assert.ok(html.includes('https://huggingface.co/mehdi-hf/tiny-ava'));
-});
-
-test('Persian TTS can recover from worker, CDN, network, and audio-context failures',()=>{
-  const client=read('ai-engine/client.js');
-  const worker=read('ai-engine/tts-worker.js');
-  assert.ok(client.includes('function resetTinyAvaWorker'));
-  assert.ok(client.includes('agentTtsLoadTimer'));
-  assert.ok(client.includes("await agentTtsAudioContext.resume()"));
-  assert.ok(client.includes('worker.onmessageerror'));
-  assert.ok(worker.includes('ORT_CDN_CANDIDATES'));
-  assert.ok(worker.includes('unpkg.com/onnxruntime-web@1.20.1'));
-  assert.ok(worker.includes('new AbortController()'));
-  assert.ok(worker.includes('Retrying'));
-  assert.ok(!worker.includes('type: "chunk"'), 'unused duplicate audio chunks should not be transferred');
-});
-
 test('PWA manifest is valid and icons exist with correct formats', () => {
   const manifest = JSON.parse(read('manifest.webmanifest'));
   assert.equal(manifest.start_url.startsWith('./'), true);
@@ -130,31 +100,6 @@ test('service worker cache lists existing local assets and a fresh version', () 
   assert.ok(sw.includes('res.ok'));
 });
 
-test('mobile studio agent UI and command execution are wired', () => {
-  const html = read('index.html');
-  const client = read('ai-engine/client.js');
-  const sw = read('sw.js');
-  for (const id of ['mobileAgentLog', 'mobileAgentForm', 'mobileAgentInput', 'agentVoiceEnabled', 'agentVoiceRate', 'agentVoicePitch', 'agentVoiceStatus']) {
-    assert.ok(html.includes('id="' + id + '"'), 'missing agent UI ' + id);
-  }
-  for (const command of ['فایل صوتی را تحلیل کن', 'پردازش فعلی را', 'فایل را پخش کن', 'خروجی WAV بگیر']) {
-    assert.ok(html.includes(command), 'missing agent shortcut ' + command);
-  }
-  for (const capability of ['window.BokanMobileAgent', 'async function agentRun', 'await analyze()', 'await render()', 'bokan-agent-master.wav', 'const agentPersona=', 'speechSynthesis', 'SpeechSynthesisUtterance', 'chooseAgentVoice']) {
-    assert.ok(client.includes(capability), 'missing agent capability ' + capability);
-  }
-  assert.ok(client.includes('speechErrorMessage'));
-  assert.ok(client.includes('window.isSecureContext'));
-  assert.ok(client.includes('service-not-allowed'));
-  assert.ok(client.includes('language-not-supported'));
-  assert.ok(client.includes('synth.resume()'));
-  assert.ok(client.includes('utter.onerror'));
-  assert.ok(client.includes('درخواست دسترسی به میکروفون'));
-  assert.ok(client.includes('data-agent-command'));
-  assert.ok(!client.includes('fetch('), 'agent must not send user audio to a remote service');
-  assert.ok(sw.includes('./ai-engine/client.js'));
-});
-
 test('GitHub Pages workflow is preserved and a test workflow exists', () => {
   const pages = read('.github/workflows/pages.yml');
   assert.ok(pages.includes('actions/configure-pages@v5'));
@@ -176,7 +121,6 @@ test('AI workspace uses the on-device mobile audio engine without a desktop brid
   const html = read('index.html');
   const app = read('app.js');
   const client = read('ai-engine/client.js');
-  const server = read('ai-engine/server.py');
   const sw = read('sw.js');
   for (const id of ['aiOverallStatus', 'mobileAudioFile', 'mobileAnalyzeBtn', 'mobileProcessBtn', 'mobilePlayBtn', 'mobileExportBtn', 'mobileAnalysis', 'mobileStatus', 'fxHighpass', 'fxLowpass', 'fxEqGain', 'fxThreshold', 'fxReverb']) {
     assert.ok(html.includes('id="' + id + '"'), 'missing mobile audio control ' + id);
@@ -192,17 +136,9 @@ test('AI workspace uses the on-device mobile audio engine without a desktop brid
   assert.ok(client.includes('createDynamicsCompressor'));
   assert.ok(!client.includes('/api/assistant'));
   assert.ok(!html.includes('id="aiApiBase"'));
-  for (const route of ['/health', '/api/assistant', '/api/analyze', '/api/separate', '/api/denoise']) {
-    assert.ok(server.includes(route), 'legacy backend route missing ' + route);
-  }
+  assert.ok(!html.includes('mobile-agent-panel'));
+  assert.ok(!client.includes('agentRun'));
 });
-
-test('local AI engine setup and launcher helpers are present', () => {
-  for (const file of ['ai-engine/server.py', 'ai-engine/requirements.txt', 'ai-engine/README.md', 'ai-engine/setup_windows.bat', 'ai-engine/start_windows.bat', 'ai-engine/setup_mac_linux.sh', 'ai-engine/start_mac_linux.sh']) {
-    assert.ok(exists(file), 'missing engine setup file ' + file);
-  }
-});
-
 
 test('Media Center has no exposed client-side TV PIN or embedded stream token', () => {
   const media = read('media.js');
@@ -214,36 +150,3 @@ test('Media Center has no exposed client-side TV PIN or embedded stream token', 
 });
 
 
-test('BOKAN owner persona is loaded before the assistant and cached by the service worker',()=>{
-  const html=read('index.html');
-  const sw=read('sw.js');
-  const persona=read('ai-engine/persona.js');
-  const brain=read('ai-engine/local-brain.js');
-  const personaAt=html.indexOf('<script src="ai-engine/persona.js"></script>');
-  const coreAt=html.indexOf('<script src="ai-engine/agent-core.js"></script>');
-  const brainAt=html.indexOf('<script src="ai-engine/local-brain.js"></script>');
-  assert.ok(personaAt>=0 && personaAt<coreAt && coreAt<brainAt);
-  assert.ok(sw.includes("'./ai-engine/persona.js'"));
-  assert.ok(persona.includes("name:'رحمانی'"));
-  assert.ok(persona.includes('رحمانی صاحب اختیار و مرجع نهایی تصمیم‌گیری'));
-  assert.ok(brain.includes('window.BokanPersona?.systemPrompt'));
-});
-
-test('local model loader validates GPU features and fails cleanly on worker errors or timeout',()=>{
-  const brain=read('ai-engine/local-brain.js');
-  assert.ok(brain.includes('required_features'));
-  assert.ok(brain.includes("worker.addEventListener('error',onWorkerError)"));
-  assert.ok(brain.includes("worker.addEventListener('messageerror',onWorkerError)"));
-  assert.ok(brain.includes('60000'));
-  assert.ok(brain.includes('worker.terminate()'));
-});
-
-test('conversation router bypasses Qwen for social chat and allows model only when needed',()=>{
-  const client=read('ai-engine/client.js');
-  assert.ok(client.includes("const route=window.BokanAgentCore?.route(raw"));
-  assert.ok(client.includes("route.route==='chat'&&route.reply&&!route.invokeModel"));
-  assert.ok(client.includes("route.invokeModel&&window.BokanLocalBrain?.isReady()"));
-  assert.ok(client.includes("if(!explicit[intent.command]?.test(raw))"));
-  assert.ok(client.includes("reasoning?.intent==='explain'"));
-  assert.ok(client.includes("پیامت را دریافت کردم"));
-});

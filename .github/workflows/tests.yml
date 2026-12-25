@@ -28,15 +28,9 @@ jobs:
           node --check sw.js
           node --check media.js
           node --check ai-engine/client.js
-          node --check ai-engine/speech-input-core.js
           node --check ai-engine/phonetics.js
           node --check ai-engine/effects-analysis.js
-          node --check ai-engine/agent-core.js
-          node --check ai-engine/tts-worker.js
           for f in pro/model.js pro/wav.js pro/dsp.js pro/analysis.js pro/sequencer.js pro/mixer.js pro/store.js pro/recorder.js pro/workspace.js pro/gate-worklet.js; do node --check "$f" || exit 1; done
-
-      - name: Check Python engine syntax
-        run: python -m py_compile ai-engine/server.py
 
       - name: Run automated tests
         run: node --test tests/*.test.js
